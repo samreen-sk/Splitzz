@@ -1,20 +1,39 @@
 const asyncHandler = require("../utils/asyncHandler");
 
 const Room = require("../models/roomModel");
+const User = require("../models/userModel");
+const RoomMember = require("../models/roomMemberModel");
+
 
 const createRoom = asyncHandler(async (req, res) => {
-
     const { name } = req.body;
 
-    if (!name) {
+    if (!name || !name.trim()) {
         res.status(400);
         throw new Error("Room name is required");
     }
 
+    const user = await User.findById(req.user.userId);
+
+    if (!user) {
+        res.status(404);
+        throw new Error("User not found");
+    }
+
     const room = await Room.create({
-        name,
-        createdBy: req.user.userId
+        name: name.trim(),
+        createdBy: user._id
     });
+
+    await RoomMember.create({
+        roomId: room._id,
+        userId: user._id,
+        email: user.email,
+        role: "OWNER",
+        status: "JOINED",
+        joinedAt: new Date()
+    });
+
 
     res.status(201).json({
         success: true,
@@ -27,11 +46,22 @@ const createRoom = asyncHandler(async (req, res) => {
 
 const getMyRooms = asyncHandler(async (req, res) => {
 
+    const memberships = await RoomMember.find({
+        userId: req.user.userId,
+        status: "JOINED"
+    }).select("roomId role");
+
+    const roomIds = memberships.map(
+        (member) => member.roomId
+    );
+
+
     const rooms = await Room.find({
-        createdBy: req.user.userId
+        _id: { $in: roomIds }
     }).sort({
         createdAt: -1
     });
+
 
     res.status(200).json({
         success: true,
@@ -41,6 +71,7 @@ const getMyRooms = asyncHandler(async (req, res) => {
         }
     });
 });
+
 
 const getRoom = asyncHandler(async (req, res) => {
 
@@ -53,6 +84,19 @@ const getRoom = asyncHandler(async (req, res) => {
         throw new Error("Room not found");
     }
 
+    const member = await RoomMember.findOne({
+        roomId,
+        userId: req.user.userId,
+        status: "JOINED"
+    });
+
+
+    if (!member) {
+        res.status(403);
+        throw new Error("You are not a member of this room");
+    }
+
+
     res.status(200).json({
         success: true,
         data: {
@@ -61,9 +105,11 @@ const getRoom = asyncHandler(async (req, res) => {
     });
 });
 
+
 const endRoom = asyncHandler(async (req, res) => {
 
     const { roomId } = req.params;
+
 
     const room = await Room.findById(roomId);
 
@@ -72,7 +118,8 @@ const endRoom = asyncHandler(async (req, res) => {
         throw new Error("Room not found");
     }
 
-    if (room.createdBy.toString() !== req.user.userId) {
+    if (
+        room.createdBy.toString() !== req.user.userId) {
         res.status(403);
         throw new Error("Only the room creator can end the room");
     }
@@ -85,6 +132,7 @@ const endRoom = asyncHandler(async (req, res) => {
     room.status = "COMPLETED";
 
     await room.save();
+
 
     res.status(200).json({
         success: true,

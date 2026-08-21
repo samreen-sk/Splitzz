@@ -1,0 +1,197 @@
+const asyncHandler = require("../utils/asyncHandler");
+
+const User = require("../models/userModel");
+const RoomMember = require("../models/roomMemberModel");
+const Room = require("../models/roomModel");
+
+const crypto = require("crypto");
+
+const inviteMember = asyncHandler(async (req, res) => {
+
+    const { roomId } = req.params;
+    const { email } = req.body;
+
+    if (!email || !email.trim()) {
+        res.status(400);
+        throw new Error("Email is required");
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const room = await Room.findById(roomId);
+
+    if (!room) {
+        res.status(404);
+        throw new Error("Room not found");
+    }
+
+    if (room.createdBy.toString() !==req.user.userId) {
+        res.status(403);
+        throw new Error("Only the room creator can invite members");
+    }
+
+    if (room.status === "COMPLETED") {
+        res.status(400);
+        throw new Error("Cannot invite members to a completed room");
+    }
+
+    const existingMember = await RoomMember.findOne({
+        roomId,
+        email: normalizedEmail
+    });
+
+
+    if (existingMember) {
+        res.status(409);
+        throw new Error("This email is already invited or is already a member");
+    }
+
+    const user = await User.findOne({
+        email: normalizedEmail
+    });
+
+    const invitationToken = crypto.randomBytes(32).toString("hex");
+
+    const member = await RoomMember.create({
+
+        roomId,
+
+        userId: user ? user._id : null,
+
+        email: normalizedEmail,
+
+        role: "MEMBER",
+
+        status: "PENDING",
+
+        invitationToken
+    });
+
+    res.status(201).json({
+        success: true,
+
+        message: user? "Invitation created for existing Splitzy user" : "Invitation created. User needs to create a Splitzy account.",
+
+        data: {
+            invitation: {
+                id: member._id,
+                email: member.email,
+                status: member.status
+            }
+        }
+    });
+});
+
+
+const acceptInvitation = asyncHandler(async (req, res) => {
+
+    const { roomId } = req.params;
+
+    const member = await RoomMember.findOne({
+        roomId,
+        userId: req.user.userId,
+        status: "PENDING"
+    });
+
+    if (!member) {
+        res.status(404);
+        throw new Error("Pending invitation not found");
+    }
+
+    member.status = "JOINED";
+
+    member.joinedAt = new Date();
+
+    member.invitationToken = null;
+
+    await member.save();
+
+    res.status(200).json({
+        success: true,
+        message: "Invitation accepted successfully",
+        data: {
+            member
+        }
+    });
+});
+
+const getMyInvitations = asyncHandler(async (req, res) => {
+
+    const invitations = await RoomMember.find({
+        userId: req.user.userId,
+        status: "PENDING"
+    })
+        .populate(
+            "roomId",
+            "name createdBy status"
+        )
+        .sort({
+            createdAt: -1
+        });
+
+
+    res.status(200).json({
+        success: true,
+        count: invitations.length,
+        data: {
+            invitations
+        }
+    });
+});
+
+
+const getRoomMembers = asyncHandler(async (req, res) => {
+
+    const { roomId } = req.params;
+
+
+    const room = await Room.findById(roomId);
+
+    if (!room) {
+        res.status(404);
+        throw new Error("Room not found");
+    }
+
+
+    const currentMember = await RoomMember.findOne({
+        roomId,
+        userId: req.user.userId,
+        status: "JOINED"
+    });
+
+    if (!currentMember) {
+        res.status(403);
+        throw new Error(
+            "You are not a member of this room"
+        );
+    }
+
+    const members = await RoomMember.find({
+        roomId,
+        status: "JOINED"
+    })
+        .populate(
+            "userId",
+            "name email"
+        )
+        .sort({
+            joinedAt: 1
+        });
+
+
+    res.status(200).json({
+        success: true,
+        count: members.length,
+        data: {
+            members
+        }
+    });
+});
+
+
+module.exports = {
+    inviteMember,
+    acceptInvitation,
+    getMyInvitations,
+    getRoomMembers
+};

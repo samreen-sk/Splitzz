@@ -5,6 +5,7 @@ const User = require("../models/userModel");
 const {generateToken,verifyToken} = require("../utils/jwtUtils");
 
 const {hashPassword,comparePassword} = require("../utils/passwordUtils");
+const RoomMember = require("../models/roomMemberModel");
 
 
 const registerUser = asyncHandler(async(req,res)=>{
@@ -28,6 +29,19 @@ const registerUser = asyncHandler(async(req,res)=>{
         email,
         password : hashedPassword
     });
+
+    await RoomMember.updateMany(
+    {
+        email: user.email,
+        userId: null,
+        status: "PENDING"
+    },
+    {
+        $set: {
+            userId: user._id
+        }
+    }
+);
 
     const token = generateToken(user._id.toString());
 
