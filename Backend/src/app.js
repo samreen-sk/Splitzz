@@ -6,6 +6,7 @@ const roomRoutes = require("./routes/roomRoutes");
 const roomMemberRoutes = require("./routes/roomMemberRoutes");
 
 const errorMiddleware = require("./middleware/errorMiddleware");
+const expenseRoutes = require("./routes/expenseRoutes");
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.get("/", (req, res) => {
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/rooms", roomRoutes);
 app.use("/api/v1/rooms",roomMemberRoutes);
+app.use("/api/v1/rooms",expenseRoutes);
 
 app.use(errorMiddleware);
 
