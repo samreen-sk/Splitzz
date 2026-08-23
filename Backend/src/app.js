@@ -4,6 +4,7 @@ const cors = require("cors");
 const userRoutes = require("./routes/userRoutes");
 const roomRoutes = require("./routes/roomRoutes");
 const roomMemberRoutes = require("./routes/roomMemberRoutes");
+const balanceRoutes = require("./routes/balanceRoutes");
 
 const errorMiddleware = require("./middleware/errorMiddleware");
 const expenseRoutes = require("./routes/expenseRoutes");
@@ -24,6 +25,7 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/rooms", roomRoutes);
 app.use("/api/v1/rooms",roomMemberRoutes);
 app.use("/api/v1/rooms",expenseRoutes);
+app.use("/api/v1/rooms",balanceRoutes);
 
 app.use(errorMiddleware);
 
