@@ -18,6 +18,11 @@ const roomSchema = new mongoose.Schema(
             type: String,
             enum: ["ACTIVE", "COMPLETED"],
             default: "ACTIVE"
+        },
+        
+        endedAt: {
+            type: Date,
+            default: null
         }
     },
     {
