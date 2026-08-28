@@ -53,7 +53,4 @@ roomMemberSchema.index(
     { unique: true }
 );
 
-module.exports = mongoose.model(
-    "RoomMember",
-    roomMemberSchema
-);
+module.exports = mongoose.model("RoomMember",roomMemberSchema);

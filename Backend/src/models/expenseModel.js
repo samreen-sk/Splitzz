@@ -40,14 +40,12 @@ const expenseSchema = new mongoose.Schema(
             min: 0.01
         },
 
-        // Person who actually paid the money
         paidBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
         },
 
-        // People whose share is included in this expense
         participants: [
             {
                 type: mongoose.Schema.Types.ObjectId,
@@ -61,13 +59,11 @@ const expenseSchema = new mongoose.Schema(
             required: true
         },
 
-        // How much of the expense belongs to each participant
         splits: {
             type: [splitSchema],
             required: true
         },
 
-        // Person who entered the expense
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
