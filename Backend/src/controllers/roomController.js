@@ -200,7 +200,6 @@ const getRoomHistory = asyncHandler(async (req, res) => {
         }
 
     });
-
 });
 
 module.exports = {

@@ -5,7 +5,6 @@ const RoomMember = require("../models/roomMemberModel");
 const Expense = require("../models/expenseModel");
 
 const getRoomBalances = asyncHandler(async (req, res) => {
-
     const { roomId } = req.params;
 
     const room = await Room.findById(roomId);
