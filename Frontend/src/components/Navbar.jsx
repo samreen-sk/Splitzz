@@ -1,7 +1,16 @@
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { useApp } from "../context/AppContext";
 
 function Navbar() {
+  const { currentUser, logoutUser } = useApp();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logoutUser();
+    navigate("/login", { replace: true });
+  }
+
   return (
     <aside className="sidebar">
       <h2 className="brand">Splitzy</h2>
@@ -38,13 +47,18 @@ function Navbar() {
       </nav>
 
       <div className="sidebar-bottom">
-        <NavLink to="/login" className="nav-link">
-          Login
-        </NavLink>
-
-        <NavLink to="/register" className="nav-link">
-          Register
-        </NavLink>
+        {currentUser && (
+          <>
+            <p className="user-name">{currentUser.name}</p>
+            <button
+              type="button"
+              className="logout-button"
+              onClick={handleLogout}
+            >
+              Logout
+            </button>
+          </>
+        )}
       </div>
     </aside>
   );
