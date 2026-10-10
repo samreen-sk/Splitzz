@@ -85,6 +85,24 @@ function appReducer(state, action) {
         currentUser: action.payload,
       };
 
+      
+    case "REGISTER_USER":
+    return {
+        ...state,
+        users: [...state.users, action.payload],
+        currentUser: {
+        id: action.payload.id,
+        name: action.payload.name,
+        email: action.payload.email,
+        },
+    };
+
+    case "LOGOUT":
+    return {
+        ...state,
+        currentUser: null,
+    };
+
     default:
       return state;
   }
@@ -171,6 +189,66 @@ export function AppProvider({ children }) {
     dispatch({ type: "SET_CURRENT_USER", payload: user });
   }
 
+  
+    function loginUser(email, password) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = state.users.find(
+        (item) =>
+        item.email.toLowerCase() === normalizedEmail &&
+        item.password === password
+    );
+
+    if (!user) {
+        return {
+        success: false,
+        message: "Invalid email or password.",
+        };
+    }
+
+    dispatch({
+        type: "SET_CURRENT_USER",
+        payload: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        },
+    });
+
+    return { success: true };
+    }
+
+    function registerUser({ name, email, password }) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const exists = state.users.some(
+        (user) => user.email.toLowerCase() === normalizedEmail
+    );
+
+    if (exists) {
+        return {
+        success: false,
+        message: "An account with this email already exists.",
+        };
+    }
+
+    const user = {
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        email: normalizedEmail,
+        password,
+    };
+
+    dispatch({ type: "REGISTER_USER", payload: user });
+
+    return { success: true };
+    }
+
+    function logoutUser() {
+    dispatch({ type: "LOGOUT" });
+    }
+
+
   const value = {
     state,
     currentUser: state.currentUser,
@@ -188,6 +266,9 @@ export function AppProvider({ children }) {
     addSettlement,
     updateSettlement,
     setCurrentUser,
+    loginUser,
+    registerUser,
+    logoutUser,
   };
 
   return (

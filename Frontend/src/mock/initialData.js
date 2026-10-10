@@ -1,26 +1,19 @@
 
 export const initialData = {
-  currentUser: {
-    id: "user-1",
-    name: "Sam",
-    email: "sam@example.com",
-  },
+  currentUser: null,
 
   users: [
     {
       id: "user-1",
       name: "Sam",
       email: "sam@example.com",
+      password: "Demo123!",
     },
     {
       id: "user-2",
       name: "Alex",
       email: "alex@example.com",
-    },
-    {
-      id: "user-3",
-      name: "Priya",
-      email: "priya@example.com",
+      password: "Demo123!",
     },
   ],
 
@@ -30,7 +23,7 @@ export const initialData = {
       name: "Goa Trip",
       description: "Weekend trip with friends",
       createdBy: "user-1",
-      memberIds: ["user-1", "user-2", "user-3"],
+      memberIds: ["user-1", "user-2"],
       status: "ACTIVE",
       createdAt: "2026-10-01",
     },

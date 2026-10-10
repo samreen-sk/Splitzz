@@ -2,6 +2,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Layout from "./components/Layout";
+import { ProtectedRoute, PublicRoute } from "./components/ProtectedRoute";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -15,8 +16,7 @@ import RoomHistory from "./pages/RoomHistory";
 function NotFound() {
   return (
     <div className="not-found">
-      <h1>404</h1>
-      <h2>Page Not Found</h2>
+      <h1>404 - Page Not Found</h1>
       <p>The page you're looking for doesn't exist.</p>
     </div>
   );
@@ -25,60 +25,33 @@ function NotFound() {
 function App() {
   return (
     <Routes>
-      {/* Main application layout */}
-      <Route element={<Layout />}>
-        <Route
-          path="/"
-          element={<Navigate to="/dashboard" replace />}
-        />
-
-        <Route
-          path="/dashboard"
-          element={<Dashboard />}
-        />
-
-        <Route
-          path="/rooms/:roomId"
-          element={<Room />}
-        />
-
-        <Route
-          path="/rooms/:roomId/expense"
-          element={<AddExpense />}
-        />
-
-        <Route
-          path="/rooms/:roomId/settlements"
-          element={<Settlements />}
-        />
-
-        <Route
-          path="/invitations"
-          element={<Invitations />}
-        />
-
-        <Route
-          path="/history"
-          element={<RoomHistory />}
-        />
+      <Route element={<PublicRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
       </Route>
 
-      {/* Authentication pages without the main layout */}
-      <Route
-        path="/login"
-        element={<Login />}
-      />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route
+            path="/"
+            element={<Navigate to="/dashboard" replace />}
+          />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/rooms/:roomId" element={<Room />} />
+          <Route
+            path="/rooms/:roomId/expense"
+            element={<AddExpense />}
+          />
+          <Route
+            path="/rooms/:roomId/settlements"
+            element={<Settlements />}
+          />
+          <Route path="/invitations" element={<Invitations />} />
+          <Route path="/history" element={<RoomHistory />} />
+        </Route>
+      </Route>
 
-      <Route
-        path="/register"
-        element={<Register />}
-      />
-
-      {/* Unknown routes */}
-      <Route
-        path="*"
-        element={<NotFound />}
-      />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
