@@ -1,26 +1,278 @@
+import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 
+function formatCurrency(amount = 0) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(amount) || 0);
+}
+
 function Dashboard() {
-  const { rooms, currentUser } = useApp();
+  const {
+    currentUser,
+    users,
+    rooms,
+    expenses,
+    invitations,
+    settlements,
+  } = useApp();
 
   const activeRooms = rooms.filter(
     (room) => room.status === "ACTIVE"
   );
 
+  const activeRoomIds = new Set(
+    activeRooms.map((room) => room.id)
+  );
+
+  const activeExpenses = expenses.filter(
+    (expense) => activeRoomIds.has(expense.roomId)
+  );
+
+  const totalExpenses = activeExpenses.reduce(
+    (total, expense) => total + (Number(expense.amount) || 0),
+    0
+  );
+
+  const pendingInvitations = invitations.filter(
+    (invitation) =>
+      invitation.status === "PENDING" &&
+      (
+        invitation.userId === currentUser?.id ||
+        invitation.email?.toLowerCase() ===
+          currentUser?.email?.toLowerCase()
+      )
+  );
+
+  const activeSettlements = settlements.filter(
+    (settlement) =>
+      activeRoomIds.has(settlement.roomId) &&
+      settlement.status !== "COMPLETED" &&
+      settlement.status !== "REJECTED"
+  );
+
+  const moneyOwedToYou = activeSettlements
+    .filter(
+      (settlement) =>
+        settlement.receiverId === currentUser?.id
+    )
+    .reduce(
+      (total, settlement) =>
+        total + (Number(settlement.amount) || 0),
+      0
+    );
+
+  const moneyYouOwe = activeSettlements
+    .filter(
+      (settlement) =>
+        settlement.payerId === currentUser?.id
+    )
+    .reduce(
+      (total, settlement) =>
+        total + (Number(settlement.amount) || 0),
+      0
+    );
+
+  const recentExpenses = [...activeExpenses]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt || 0) -
+        new Date(a.createdAt || 0)
+    )
+    .slice(0, 5);
+
+  function getRoomName(roomId) {
+    return rooms.find((room) => room.id === roomId)?.name
+      || "Unknown room";
+  }
+
+  function getUserName(userId) {
+    return users.find((user) => user.id === userId)?.name
+      || "Unknown user";
+  }
+
   return (
-    <section>
-      <h1>Welcome, {currentUser.name}</h1>
+    <div className="dashboard">
+      <section className="dashboard-welcome">
+        <div>
+          <p className="eyebrow">YOUR WORKSPACE</p>
+          <h1>
+            Welcome back, {currentUser?.name || "User"}!
+          </h1>
+          <p className="muted">
+            Here's an overview of your shared expenses.
+          </p>
+        </div>
 
-      <p>Active rooms: {activeRooms.length}</p>
+        <Link to="/invitations" className="secondary-button">
+          Invitations ({pendingInvitations.length})
+        </Link>
+      </section>
 
-      {activeRooms.map((room) => (
-        <article key={room.id}>
-          <h3>{room.name}</h3>
-          <p>{room.description}</p>
-          <p>Members: {room.memberIds.length}</p>
+      <section className="dashboard-stats">
+        <article className="stat-card">
+          <p>Active rooms</p>
+          <h2>{activeRooms.length}</h2>
+          <span>Your ongoing groups</span>
         </article>
-      ))}
-    </section>
+
+        <article className="stat-card">
+          <p>Total expenses</p>
+          <h2>{formatCurrency(totalExpenses)}</h2>
+          <span>Across active rooms</span>
+        </article>
+
+        <article className="stat-card">
+          <p>You are owed</p>
+          <h2>{formatCurrency(moneyOwedToYou)}</h2>
+          <span>Outstanding settlements</span>
+        </article>
+
+        <article className="stat-card">
+          <p>You owe</p>
+          <h2>{formatCurrency(moneyYouOwe)}</h2>
+          <span>Outstanding settlements</span>
+        </article>
+      </section>
+
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <div>
+            <h2>Your rooms</h2>
+            <p className="muted">
+              Open a room to view its expenses and members.
+            </p>
+          </div>
+
+          <span className="count-badge">
+            {activeRooms.length} active
+          </span>
+        </div>
+
+        {activeRooms.length === 0 ? (
+          <div className="empty-state">
+            <h3>No active rooms yet</h3>
+            <p>
+              Create a room to start sharing expenses with friends.
+            </p>
+            <p className="muted">
+              Room creation will be implemented in Phase 5.
+            </p>
+          </div>
+        ) : (
+          <div className="room-grid">
+            {activeRooms.map((room) => {
+              const roomExpenses = activeExpenses.filter(
+                (expense) => expense.roomId === room.id
+              );
+
+              const roomTotal = roomExpenses.reduce(
+                (total, expense) =>
+                  total + (Number(expense.amount) || 0),
+                0
+              );
+
+              return (
+                <article className="room-card" key={room.id}>
+                  <div className="room-card-top">
+                    <div className="room-icon">
+                      {room.name?.charAt(0)?.toUpperCase() || "R"}
+                    </div>
+                    <span className="status-badge">Active</span>
+                  </div>
+
+                  <h3>{room.name}</h3>
+                  <p className="muted">
+                    {room.description || "No description"}
+                  </p>
+
+                  <div className="room-meta">
+                    <span>
+                      {room.memberIds?.length || 0} members
+                    </span>
+                    <span>
+                      {roomExpenses.length} expenses
+                    </span>
+                  </div>
+
+                  <div className="room-card-total">
+                    <span>Total expenses</span>
+                    <strong>{formatCurrency(roomTotal)}</strong>
+                  </div>
+
+                  <div className="room-card-actions">
+                    <Link
+                      to={`/rooms/${room.id}`}
+                      className="primary-button"
+                    >
+                      Open room
+                    </Link>
+
+                    <Link
+                      to={`/rooms/${room.id}/expense`}
+                      className="text-button"
+                    >
+                      Add expense
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <div>
+            <h2>Recent expenses</h2>
+            <p className="muted">
+              The latest expenses across your active rooms.
+            </p>
+          </div>
+        </div>
+
+        {recentExpenses.length === 0 ? (
+          <div className="empty-state">
+            <h3>No expenses yet</h3>
+            <p>
+              Expenses you add to your rooms will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="expense-list">
+            {recentExpenses.map((expense) => (
+              <article className="expense-row" key={expense.id}>
+                <div className="expense-icon">₹</div>
+
+                <div className="expense-description">
+                  <strong>
+                    {expense.description || "Expense"}
+                  </strong>
+                  <span className="muted">
+                    {getRoomName(expense.roomId)}
+                    {" · "}
+                    Paid by {getUserName(expense.payerId)}
+                  </span>
+                </div>
+
+                <div className="expense-amount">
+                  {formatCurrency(expense.amount)}
+                  <span className="muted">
+                    {expense.createdAt
+                      ? new Date(expense.createdAt)
+                          .toLocaleDateString("en-IN")
+                      : ""}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
