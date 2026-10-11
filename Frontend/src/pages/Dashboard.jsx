@@ -95,21 +95,25 @@ function Dashboard() {
 
   return (
     <div className="dashboard">
-      <section className="dashboard-welcome">
-        <div>
-          <p className="eyebrow">YOUR WORKSPACE</p>
-          <h1>
-            Welcome back, {currentUser?.name || "User"}!
-          </h1>
-          <p className="muted">
-            Here's an overview of your shared expenses.
-          </p>
-        </div>
+    <section className="dashboard-welcome">
+    <div>
+      <p className="eyebrow">YOUR WORKSPACE</p>
+      <h1>Welcome back, {currentUser?.name || "User"}!</h1>
+      <p className="muted">
+        Here's an overview of your shared expenses.
+      </p>
+    </div>
 
-        <Link to="/invitations" className="secondary-button">
-          Invitations ({pendingInvitations.length})
-        </Link>
-      </section>
+    <div className="welcome-actions">
+      <Link to="/invitations" className="secondary-button">
+        Invitations ({pendingInvitations.length})
+      </Link>
+
+      <Link to="/rooms/new" className="primary-button">
+        + Create room
+      </Link>
+    </div>
+  </section>
 
       <section className="dashboard-stats">
         <article className="stat-card">

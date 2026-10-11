@@ -11,6 +11,7 @@ import Room from "./pages/Room";
 import AddExpense from "./pages/AddExpense";
 import Settlements from "./pages/Settlements";
 import Invitations from "./pages/Invitations";
+import CreateRoom from "./pages/CreateRoom";
 import RoomHistory from "./pages/RoomHistory";
 
 function NotFound() {
@@ -36,6 +37,7 @@ function App() {
             path="/"
             element={<Navigate to="/dashboard" replace />}
           />
+          <Route path="/rooms/new" element={<CreateRoom />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/rooms/:roomId" element={<Room />} />
           <Route
