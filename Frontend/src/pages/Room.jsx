@@ -1,5 +1,277 @@
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useApp } from "../context/AppContext";
+
+function formatCurrency(amount = 0) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(amount) || 0);
+}
+
 function Room() {
-    return <h1>Room Details</h1>;
+  const { roomId } = useParams();
+  const navigate = useNavigate();
+
+  const {
+    currentUser,
+    users,
+    rooms,
+    expenses,
+    settlements,
+    endRoom,
+  } = useApp();
+
+  const room = rooms.find((item) => item.id === roomId);
+
+  // Handle an invalid room URL.
+  if (!room) {
+    return (
+      <div className="empty-state">
+        <h2>Room not found</h2>
+        <p>This room may not exist or may have been removed.</p>
+        <Link to="/dashboard" className="primary-button">
+          Back to Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const isMember = room.memberIds?.includes(currentUser?.id);
+  const isOwner = room.createdBy === currentUser?.id;
+  const isActive = room.status === "ACTIVE";
+
+  // Members should only be able to view rooms they belong to.
+  if (!isMember) {
+    return (
+      <div className="empty-state">
+        <h2>Access denied</h2>
+        <p>You are not a member of this room.</p>
+        <Link to="/dashboard" className="primary-button">
+          Back to Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const roomUsers = (room.memberIds || [])
+    .map((memberId) => users.find((user) => user.id === memberId))
+    .filter(Boolean);
+
+  const roomExpenses = expenses.filter(
+    (expense) => expense.roomId === room.id
+  );
+
+  const totalExpenses = roomExpenses.reduce(
+    (total, expense) => total + (Number(expense.amount) || 0),
+    0
+  );
+
+  const roomSettlements = settlements.filter(
+    (settlement) => settlement.roomId === room.id
+  );
+
+  const unsettledCount = roomSettlements.filter(
+    (settlement) => settlement.status !== "COMPLETED"
+  ).length;
+
+  function handleEndRoom() {
+    if (!isOwner || !isActive) return;
+
+    if (unsettledCount > 0) {
+      window.alert(
+        "This room cannot be ended until all settlements are completed."
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to end "${room.name}"?`
+    );
+
+    if (confirmed) {
+      endRoom(room.id);
+      navigate("/history");
+    }
+  }
+
+  return (
+    <div className="page-container">
+      <div className="room-detail-header">
+        <div>
+          <Link to="/dashboard" className="back-link">
+            ← Back to Dashboard
+          </Link>
+
+          <div className="room-title-row">
+            <div className="room-icon room-icon-large">
+              {room.name?.charAt(0)?.toUpperCase() || "R"}
+            </div>
+
+            <div>
+              <div className="room-status-line">
+                <span
+                  className={
+                    isActive ? "status-badge" : "ended-status-badge"
+                  }
+                >
+                  {isActive ? "Active" : "Ended"}
+                </span>
+
+                {isOwner && (
+                  <span className="owner-badge">Room owner</span>
+                )}
+              </div>
+
+              <h1>{room.name}</h1>
+              <p className="muted">
+                {room.description || "No description provided."}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {isOwner && isActive && (
+          <button
+            type="button"
+            className="danger-button"
+            onClick={handleEndRoom}
+          >
+            End room
+          </button>
+        )}
+      </div>
+
+      <section className="room-detail-stats">
+        <article className="stat-card">
+          <p>Total expenses</p>
+          <h2>{formatCurrency(totalExpenses)}</h2>
+        </article>
+
+        <article className="stat-card">
+          <p>Members</p>
+          <h2>{roomUsers.length}</h2>
+        </article>
+
+        <article className="stat-card">
+          <p>Expenses</p>
+          <h2>{roomExpenses.length}</h2>
+        </article>
+
+        <article className="stat-card">
+          <p>Pending settlements</p>
+          <h2>{unsettledCount}</h2>
+        </article>
+      </section>
+
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <div>
+            <h2>Members</h2>
+            <p className="muted">
+              People participating in this room.
+            </p>
+          </div>
+        </div>
+
+        <div className="member-list">
+          {roomUsers.map((user) => (
+            <article className="member-row" key={user.id}>
+              <div className="member-avatar">
+                {user.name?.charAt(0)?.toUpperCase() || "U"}
+              </div>
+
+              <div className="member-info">
+                <strong>
+                  {user.name}
+                  {user.id === currentUser?.id ? " (You)" : ""}
+                </strong>
+                <span className="muted">{user.email}</span>
+              </div>
+
+              {user.id === room.createdBy && (
+                <span className="owner-badge">Owner</span>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <div>
+            <h2>Room expenses</h2>
+            <p className="muted">
+              All expenses recorded in this room.
+            </p>
+          </div>
+
+          {isActive && (
+            <Link
+              to={`/rooms/${room.id}/expense`}
+              className="primary-button"
+            >
+              + Add expense
+            </Link>
+          )}
+        </div>
+
+        {roomExpenses.length === 0 ? (
+          <div className="empty-state">
+            <h3>No expenses yet</h3>
+            <p>Add the first expense to start tracking shared spending.</p>
+          </div>
+        ) : (
+          <div className="expense-list">
+            {roomExpenses.map((expense) => {
+              const payer = users.find(
+                (user) => user.id === expense.payerId
+              );
+
+              return (
+                <article className="expense-row" key={expense.id}>
+                  <div className="expense-icon">₹</div>
+
+                  <div className="expense-description">
+                    <strong>{expense.description || "Expense"}</strong>
+                    <span className="muted">
+                      Paid by {payer?.name || "Unknown user"}
+                    </span>
+                  </div>
+
+                  <div className="expense-amount">
+                    {formatCurrency(expense.amount)}
+                    <span className="muted">
+                      {expense.createdAt
+                        ? new Date(expense.createdAt).toLocaleDateString(
+                            "en-IN"
+                          )
+                        : ""}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="room-footer-actions">
+        <Link
+          to={`/rooms/${room.id}/settlements`}
+          className="secondary-button"
+        >
+          View settlements
+        </Link>
+
+        {!isActive && (
+          <p className="muted">
+            This room has ended. You can still view its details.
+          </p>
+        )}
+      </section>
+    </div>
+  );
 }
 
 export default Room;
