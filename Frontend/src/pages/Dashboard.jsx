@@ -20,8 +20,10 @@ function Dashboard() {
   } = useApp();
 
   const activeRooms = rooms.filter(
-    (room) => room.status === "ACTIVE"
-  );
+  (room) =>
+    room.status === "ACTIVE" &&
+    room.memberIds?.includes(currentUser?.id)
+);
 
   const activeRoomIds = new Set(
     activeRooms.map((room) => room.id)
