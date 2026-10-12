@@ -1,7 +1,8 @@
+   import ExpenseCard from "../components/ExpenseCard";
   import { useState } from "react";
   import { Link, useNavigate, useParams } from "react-router-dom";
   import { useApp } from "../context/AppContext";
- 
+
 
   function formatCurrency(amount = 0) {
     return new Intl.NumberFormat("en-IN", {
@@ -335,63 +336,44 @@ setInviteSuccess(
         </section>
 
         <section className="dashboard-section">
-          <div className="section-heading">
-            <div>
-              <h2>Room expenses</h2>
-              <p className="muted">
-                All expenses recorded in this room.
-              </p>
-            </div>
-
-            {isActive && (
-              <Link
-                to={`/rooms/${room.id}/expense`}
-                className="primary-button"
-              >
-                + Add expense
-              </Link>
-            )}
+        <div className="section-heading">
+          <div>
+            <h2>Room expenses</h2>
+            <p className="muted">
+              All expenses recorded in this room.
+            </p>
           </div>
 
-          {roomExpenses.length === 0 ? (
-            <div className="empty-state">
-              <h3>No expenses yet</h3>
-              <p>Add the first expense to start tracking shared spending.</p>
-            </div>
-          ) : (
-            <div className="expense-list">
-              {roomExpenses.map((expense) => {
-                const payer = users.find(
-                  (user) => user.id === expense.payerId
-                );
-
-                return (
-                  <article className="expense-row" key={expense.id}>
-                    <div className="expense-icon">₹</div>
-
-                    <div className="expense-description">
-                      <strong>{expense.description || "Expense"}</strong>
-                      <span className="muted">
-                        Paid by {payer?.name || "Unknown user"}
-                      </span>
-                    </div>
-
-                    <div className="expense-amount">
-                      {formatCurrency(expense.amount)}
-                      <span className="muted">
-                        {expense.createdAt
-                          ? new Date(expense.createdAt).toLocaleDateString(
-                              "en-IN"
-                            )
-                          : ""}
-                      </span>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+          {isActive && (
+            <Link
+              to={`/rooms/${room.id}/expense`}
+              className="primary-button"
+            >
+              + Add expense
+            </Link>
           )}
-        </section>
+        </div>
+
+        {roomExpenses.length === 0 ? (
+          <div className="empty-state">
+            <h3>No expenses yet</h3>
+            <p>
+              Add the first expense to start tracking shared spending.
+            </p>
+          </div>
+        ) : (
+          <div className="expense-list">
+            {roomExpenses.map((expense) => (
+              <ExpenseCard
+                key={expense.id}
+                expense={expense}
+                users={users}
+                currentUser={currentUser}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
         <section className="room-footer-actions">
           <Link
