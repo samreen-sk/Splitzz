@@ -795,3 +795,175 @@ a {
     width: 100%;
   }
 }
+.invite-form {
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+}
+
+.invite-form > label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.invite-form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.invite-form-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.invite-form-row input:focus {
+  outline: 2px solid #a5b4fc;
+  border-color: #6366f1;
+}
+
+.invite-success {
+  margin: 12px 0 0;
+  color: #15803d;
+  font-size: 14px;
+}
+
+.invitation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.invitation-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+}
+
+.invitation-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.invitation-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.invitation-info h3 {
+  margin: 0 0 8px;
+}
+
+.invitation-info p {
+  margin: 6px 0;
+}
+
+.invitation-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.invitation-status.pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.invitation-status.accepted {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.invitation-status.rejected {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.invitation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 650px) {
+  .invite-form-row,
+  .invitation-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .invitation-actions {
+    width: 100%;
+  }
+
+  .invitation-actions button {
+    flex: 1;
+  }
+}
+.room-invitations {
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+  background: var(--card-bg, #fff);
+}
+
+.room-invitations h3 {
+  margin: 0 0 16px;
+}
+
+.room-invitation-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border-color, #e5e7eb);
+}
+
+.room-invitation-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.invitation-status.pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.invitation-status.accepted {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.invitation-status.rejected {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+@media (max-width: 600px) {
+  .room-invitation-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
