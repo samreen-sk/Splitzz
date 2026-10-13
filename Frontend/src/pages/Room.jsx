@@ -1,4 +1,5 @@
-   import ExpenseCard from "../components/ExpenseCard";
+  import ExpenseCard from "../components/ExpenseCard";
+  import BalanceSummary from "../components/BalanceSummary";
   import { useState } from "react";
   import { Link, useNavigate, useParams } from "react-router-dom";
   import { useApp } from "../context/AppContext";
@@ -334,6 +335,10 @@ setInviteSuccess(
             ))}
           </div>
         </section>
+         <BalanceSummary
+          roomUsers={roomUsers}
+          roomExpenses={roomExpenses}
+        />
 
         <section className="dashboard-section">
         <div className="section-heading">
