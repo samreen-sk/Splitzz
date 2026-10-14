@@ -6,7 +6,11 @@ function fromPaise(amount) {
   return amount / 100;
 }
 
-export function calculateMemberBalances(roomUsers, roomExpenses) {
+export function calculateMemberBalances(
+  roomUsers,
+  roomExpenses,
+  roomSettlements = []
+) {
   const balances = roomUsers.map((user) => ({
     userId: user.id,
     name: user.name,
@@ -20,15 +24,14 @@ export function calculateMemberBalances(roomUsers, roomExpenses) {
     balances.map((balance) => [balance.userId, balance])
   );
 
+  // 1. Calculate original balances from expenses.
   for (const expense of roomExpenses) {
     const payer = balanceByUser.get(expense.payerId);
 
-    // Count the full expense against the person who paid.
     if (payer) {
       payer.totalPaidPaise += toPaise(expense.amount);
     }
 
-    // Use the saved split amounts, including custom splits.
     for (const split of expense.splits || []) {
       const member = balanceByUser.get(split.userId);
 
@@ -41,7 +44,27 @@ export function calculateMemberBalances(roomUsers, roomExpenses) {
   for (const balance of balances) {
     balance.netBalancePaise =
       balance.totalPaidPaise - balance.totalSharePaise;
+  }
 
+  // 2. Apply only completed settlements.
+  for (const settlement of roomSettlements) {
+    if (settlement.status !== "COMPLETED") continue;
+
+    const payer = balanceByUser.get(settlement.payerId);
+    const receiver = balanceByUser.get(settlement.receiverId);
+    const amountPaise = toPaise(settlement.amount);
+
+    if (!payer || !receiver || amountPaise <= 0) continue;
+
+    // The payer owes less after paying.
+    payer.netBalancePaise += amountPaise;
+
+    // The receiver is owed less after receiving.
+    receiver.netBalancePaise -= amountPaise;
+  }
+
+  // 3. Expose values in rupees for the UI.
+  for (const balance of balances) {
     balance.totalPaid = fromPaise(balance.totalPaidPaise);
     balance.totalShare = fromPaise(balance.totalSharePaise);
     balance.netBalance = fromPaise(balance.netBalancePaise);
