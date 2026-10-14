@@ -11,8 +11,8 @@ function formatCurrency(amount = 0) {
   }).format(Number(amount) || 0);
 }
 
-function BalanceSummary({ roomUsers, roomExpenses }) {
-  const balances = calculateMemberBalances(roomUsers, roomExpenses);
+function BalanceSummary({ roomUsers, roomExpenses, roomSettlements }) {
+  const balances = calculateMemberBalances( roomUsers, roomExpenses, roomSettlements);
   const payments = calculateSuggestedPayments(balances);
 
   return (

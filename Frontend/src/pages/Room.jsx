@@ -337,6 +337,7 @@ setInviteSuccess(
          <BalanceSummary
           roomUsers={roomUsers}
           roomExpenses={roomExpenses}
+          roomSettlements={roomSettlements}
         />
 
         <section className="dashboard-section">

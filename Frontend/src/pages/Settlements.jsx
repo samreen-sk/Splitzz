@@ -47,13 +47,18 @@ function Settlements() {
   const roomSettlements = settlements.filter(
     (settlement) => settlement.roomId === roomId
   );
+  const hasUnresolvedSettlement = roomSettlements.some(
+  (settlement) =>
+    settlement.status === "PENDING" ||
+    settlement.status === "AWAITING_CONFIRMATION"
+);
 
   const isMember = room?.memberIds.includes(currentUser?.id);
 
   const balances = useMemo(
-    () => calculateMemberBalances(roomUsers, roomExpenses),
-    [roomUsers, roomExpenses]
-  );
+  () => calculateMemberBalances(roomUsers, roomExpenses, roomSettlements),
+  [roomUsers, roomExpenses, roomSettlements]
+);
 
   const suggestions = useMemo(
     () => calculateSuggestedPayments(balances),
@@ -63,7 +68,10 @@ function Settlements() {
   function generateSettlements() {
     setError("");
     setMessage("");
-
+    if (hasUnresolvedSettlement) {
+    setMessage("Resolve pending payments before generating settlements.");
+    return;
+    }
     if (!room || !isMember) {
       setError("You are not a member of this room.");
       return;
@@ -85,12 +93,16 @@ function Settlements() {
       const amountInPaise = Math.round(suggestion.amount * 100);
 
       const alreadyExists = roomSettlements.some((settlement) => {
-        return (
-          settlement.payerId === suggestion.fromUserId &&
-          settlement.receiverId === suggestion.toUserId &&
-          Math.round(Number(settlement.amount) * 100) === amountInPaise
-        );
-      });
+      const isSamePayment =
+        settlement.payerId === suggestion.fromUserId &&
+        settlement.receiverId === suggestion.toUserId;
+
+      const isStillActive =
+        settlement.status === "PENDING" ||
+        settlement.status === "AWAITING_CONFIRMATION";
+
+        return isSamePayment && isStillActive;
+        });
 
       if (alreadyExists) continue;
 
@@ -305,6 +317,12 @@ function Settlements() {
           >
             Generate settlements
           </button>
+          
+        )}
+        {hasUnresolvedSettlement && (
+        <p className="muted">
+            Resolve pending payments before generating settlements.
+        </p>
         )}
 
         {room.status !== "ACTIVE" && (
