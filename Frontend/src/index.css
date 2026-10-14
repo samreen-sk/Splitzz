@@ -1487,3 +1487,174 @@ a {
     flex-direction: column;
   }
 }
+
+.settlements-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.settlements-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.settlements-header h1 {
+  margin: 0 0 8px;
+}
+
+.settlements-header p {
+  margin-bottom: 0;
+}
+
+.settlement-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.settlement-message,
+.settlement-error {
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.settlement-message {
+  background: #e8f5ed;
+  color: #216b4a;
+  border: 1px solid #c8e8d3;
+}
+
+.settlement-error {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+}
+
+.generate-settlements-button {
+  margin-top: 18px;
+}
+
+.settlement-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settlement-record {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.settlement-record-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: #e8f5ed;
+  color: #216b4a;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.settlement-record-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.settlement-record-info > strong {
+  color: #172b45;
+}
+
+.settlement-status {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-pending {
+  background: #fff7df;
+  color: #946200;
+}
+
+.status-awaiting_confirmation {
+  background: #e8efff;
+  color: #3458a4;
+}
+
+.status-completed {
+  background: #e4f5e9;
+  color: #207343;
+}
+
+.status-rejected {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.settlement-record-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.settlement-record-amount {
+  color: #216b4a;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.settlement-action-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.danger-button {
+  padding: 10px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fff;
+  color: #b42318;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.danger-button:hover {
+  background: #fff1f2;
+}
+
+@media (max-width: 700px) {
+  .settlement-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .settlement-record {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .settlement-record-actions {
+    width: 100%;
+    align-items: flex-start;
+    padding-left: 62px;
+  }
+}

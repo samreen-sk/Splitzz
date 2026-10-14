@@ -312,7 +312,6 @@ setInviteSuccess(
     )}
   </div>
 )}
-
           <div className="member-list">
             {roomUsers.map((user) => (
               <article className="member-row" key={user.id}>
