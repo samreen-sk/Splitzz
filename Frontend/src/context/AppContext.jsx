@@ -22,7 +22,11 @@ function appReducer(state, action) {
         ...state,
         rooms: state.rooms.map((room) =>
           room.id === action.payload
-            ? { ...room, status: "ENDED" }
+            ? {
+                ...room,
+                status: "ENDED",
+                endedAt: new Date().toISOString(),
+              }
             : room
         ),
       };

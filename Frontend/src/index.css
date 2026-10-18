@@ -1658,3 +1658,27 @@ a {
     padding-left: 62px;
   }
 }
+
+.history-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #edf0f4;
+  color: #53657b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.room-card-actions {
+  margin-top: 18px;
+}
+
+.room-card-actions .primary-button {
+  text-decoration: none;
+  text-align: center;
+}
+
+.history-status-badge {
+  white-space: nowrap;
+}
