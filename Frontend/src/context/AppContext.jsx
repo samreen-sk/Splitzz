@@ -1,10 +1,11 @@
-    
-import {
+    import {
   createContext,
   useContext,
+  useEffect,
   useReducer,
 } from "react";
 
+import api from "../services/api";
 import { initialData } from "../mock/initialData";
 
 const AppContext = createContext(null);
