@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useApp } from "../context/AppContext";
+import { useApp } from "../context/AppContext" ;
 
 function formatCurrency(amount = 0) {
   return new Intl.NumberFormat("en-IN", {
