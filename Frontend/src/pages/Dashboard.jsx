@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import api from "../services/api";
+
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 
@@ -19,10 +22,49 @@ function Dashboard() {
     settlements,
   } = useApp();
 
+  const [apiRooms, setApiRooms] = useState([]);
+  const [roomsLoading, setRoomsLoading] = useState(true);
+  const [roomsError, setRoomsError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchRooms() {
+      try {
+        const response = await api.get("/rooms");
+
+        if (!cancelled) {
+          const fetchedRooms = response.data.data.rooms.map((room) => ({
+            ...room,
+            id: String(room._id),
+          }));
+
+          setApiRooms(fetchedRooms);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setRoomsError(
+            error.response?.data?.message ||
+              "Failed to load rooms. Please try again."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setRoomsLoading(false);
+        }
+      }
+    }
+
+    fetchRooms();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const activeRooms = rooms.filter(
   (room) =>
-    room.status === "ACTIVE" &&
-    room.memberIds?.includes(currentUser?.id)
+    room.status === "ACTIVE" 
 );
 
   const activeRoomIds = new Set(
@@ -157,7 +199,21 @@ function Dashboard() {
           </span>
         </div>
 
-        {activeRooms.length === 0 ? (
+        { roomsLoading ? (
+        <div className="empty-state">
+          <p>Loading your rooms...</p>
+        </div>
+      ) : roomsError ? (
+        <div className="empty-state">
+          <p>{roomsError}</p>
+          <button
+            className="secondary-button"
+            onClick={() => window.location.reload()}
+          >
+            Retry
+          </button>
+        </div>
+      ) :activeRooms.length === 0 ? (
           <div className="empty-state">
             <h3>No active rooms yet</h3>
             <p>
