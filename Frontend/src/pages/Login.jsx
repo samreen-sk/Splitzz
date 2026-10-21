@@ -23,7 +23,7 @@ function Login() {
     setError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (!form.email.trim() || !form.password) {
@@ -31,7 +31,7 @@ function Login() {
       return;
     }
 
-    const result = loginUser(form.email, form.password);
+    const result = await loginUser(form.email, form.password);
 
     if (!result.success) {
       setError(result.message);

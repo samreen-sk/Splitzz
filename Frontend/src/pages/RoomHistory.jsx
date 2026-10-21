@@ -11,7 +11,7 @@ function formatCurrency(amount = 0) {
 
 function RoomHistory() {
   const { currentUser, rooms, users, expenses } = useApp();
-
+  
   // Only show ended rooms that this user belongs to.
   const endedRooms = rooms.filter(
     (room) =>

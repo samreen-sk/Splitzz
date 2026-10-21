@@ -24,7 +24,7 @@ function Register() {
     setError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (!form.name.trim()) {
@@ -42,7 +42,7 @@ function Register() {
       return;
     }
 
-    const result = registerUser({
+    const result = await registerUser({
       name: form.name,
       email: form.email,
       password: form.password,

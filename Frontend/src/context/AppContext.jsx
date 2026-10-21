@@ -115,6 +115,43 @@ function appReducer(state, action) {
 
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialData);
+  useEffect(() => {
+  let cancelled = false;
+
+  async function restoreSession() {
+    const token = localStorage.getItem("splitzy_token");
+
+    if (!token) return;
+
+    try {
+      const response = await api.get("/users/me");
+
+      if (cancelled) return;
+
+      const user = response.data.data.user;
+
+      dispatch({
+        type: "SET_CURRENT_USER",
+        payload: {
+          id: String(user.id || user._id),
+          name: user.name,
+          email: user.email,
+        },
+      });
+    } catch (error) {
+      if (!cancelled) {
+        localStorage.removeItem("splitzy_token");
+        dispatch({ type: "SET_CURRENT_USER", payload: null });
+      }
+    }
+  }
+
+  restoreSession();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   function createRoom(roomData) {
     const room = {
@@ -195,63 +232,77 @@ export function AppProvider({ children }) {
   }
 
   
-    function loginUser(email, password) {
-    const normalizedEmail = email.trim().toLowerCase();
+    
+async function loginUser(email, password) {
+  try {
+    const response = await api.post("/users/login", {
+      email: email.trim().toLowerCase(),
+      password,
+    });
 
-    const user = state.users.find(
-        (item) =>
-        item.email.toLowerCase() === normalizedEmail &&
-        item.password === password
-    );
+    const { user, token } = response.data.data;
 
-    if (!user) {
-        return {
-        success: false,
-        message: "Invalid email or password.",
-        };
-    }
+    localStorage.setItem("splitzy_token", token);
 
     dispatch({
-        type: "SET_CURRENT_USER",
-        payload: {
-        id: user.id,
+      type: "SET_CURRENT_USER",
+      payload: {
+        id: String(user.id || user._id),
         name: user.name,
         email: user.email,
-        },
+      },
     });
 
     return { success: true };
-    }
-
-    function registerUser({ name, email, password }) {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const exists = state.users.some(
-        (user) => user.email.toLowerCase() === normalizedEmail
-    );
-
-    if (exists) {
-        return {
-        success: false,
-        message: "An account with this email already exists.",
-        };
-    }
-
-    const user = {
-        id: crypto.randomUUID(),
-        name: name.trim(),
-        email: normalizedEmail,
-        password,
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        "Login failed. Please try again.",
     };
+  }
+}
 
-    dispatch({ type: "REGISTER_USER", payload: user });
+async function registerUser({ name, email, password }) {
+  try {
+    const response = await api.post("/users/register", {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+    });
+
+    const { user, token } = response.data.data;
+
+    localStorage.setItem("splitzy_token", token);
+
+    dispatch({
+      type: "SET_CURRENT_USER",
+      payload: {
+        id: String(user.id || user._id),
+        name: user.name,
+        email: user.email,
+      },
+    });
 
     return { success: true };
-    }
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        "Registration failed. Please try again.",
+    };
+  }
+}
 
-    function logoutUser() {
-    dispatch({ type: "LOGOUT" });
-    }
+function logoutUser() {
+  localStorage.removeItem("splitzy_token");
+  dispatch({ type: "LOGOUT" });
+}
+
 
 
   const value = {
