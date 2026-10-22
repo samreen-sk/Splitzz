@@ -5,9 +5,8 @@ const User = require("../models/userModel");
 const RoomMember = require("../models/roomMemberModel");
 const Settlement = require("../models/settlementModel");
 
-
 const createRoom = asyncHandler(async (req, res) => {
-    const { name } = req.body;
+    const { name, description = "" } = req.body;
 
     if (!name || !name.trim()) {
         res.status(400);
@@ -20,9 +19,24 @@ const createRoom = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error("User not found");
     }
+    const trimmedDescription =
+        typeof description === "string"
+            ? description.trim()
+            : description;
+
+    if (
+        typeof trimmedDescription !== "string" ||
+        trimmedDescription.length > 250
+    ) {
+        res.status(400);
+        throw new Error(
+            "Description must be 250 characters or fewer"
+        );
+    }
 
     const room = await Room.create({
         name: name.trim(),
+        description: trimmedDescription,
         createdBy: user._id
     });
 
