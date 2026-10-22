@@ -1,6 +1,7 @@
   import ExpenseCard from "../components/ExpenseCard";
   import BalanceSummary from "../components/BalanceSummary";
-  import { useState } from "react";
+  import { useEffect, useState } from "react";
+  import api from "../services/api";
   import { Link, useNavigate, useParams } from "react-router-dom";
   import { useApp } from "../context/AppContext";
 
@@ -28,11 +29,76 @@
       invitations,
     } = useApp();
 
+    const [room, setRoom] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [roomError, setRoomError] = useState("");
+
     const [inviteEmail, setInviteEmail] = useState("");
     const [inviteError, setInviteError] = useState("");
     const [inviteSuccess, setInviteSuccess] = useState("");
 
-    const room = rooms.find((item) => item.id === roomId);
+    useEffect(() => {
+    let cancelled = false;
+
+    async function fetchRoom() {
+      try {
+        setLoading(true);
+        setRoomError("");
+
+        const response = await api.get(`/rooms/${roomId}`);
+        const fetchedRoom = response.data.data.room;
+
+        if (!cancelled) {
+          setRoom({
+            ...fetchedRoom,
+            id: String(fetchedRoom._id),
+            createdBy:
+              typeof fetchedRoom.createdBy === "object"
+                ? String(fetchedRoom.createdBy._id)
+                : String(fetchedRoom.createdBy),
+          });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setRoomError(
+            error.response?.data?.message ||
+              "Failed to load room. Please try again."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchRoom();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId]);
+
+    if (loading) {
+      return (
+        <div className="empty-state">
+          <p>Loading room...</p>
+        </div>
+      );
+    }
+
+    if (roomError) {
+      return (
+        <div className="empty-state">
+          <h2>Unable to load room</h2>
+          <p>{roomError}</p>
+
+          <Link to="/dashboard" className="primary-button">
+            Back to Dashboard
+          </Link>
+        </div>
+      );
+    }
 
     // Handle an invalid room URL.
     if (!room) {
@@ -47,22 +113,10 @@
       );
     }
 
-    const isMember = room.memberIds?.includes(currentUser?.id);
+
     const isOwner = room.createdBy === currentUser?.id;
     const isActive = room.status === "ACTIVE";
 
-    // Members should only be able to view rooms they belong to.
-    if (!isMember) {
-      return (
-        <div className="empty-state">
-          <h2>Access denied</h2>
-          <p>You are not a member of this room.</p>
-          <Link to="/dashboard" className="primary-button">
-            Back to Dashboard
-          </Link>
-        </div>
-      );
-    }
 
     const roomUsers = (room.memberIds || [])
       .map((memberId) => users.find((user) => user.id === memberId))

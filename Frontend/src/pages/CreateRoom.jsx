@@ -1,3 +1,5 @@
+import api from "../services/api";
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -9,25 +11,40 @@ function CreateRoom() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit(event) {
+  event.preventDefault();
 
-    const trimmedName = name.trim();
-    const trimmedDescription = description.trim();
+  const trimmedName = name.trim();
+  const trimmedDescription = description.trim();
 
-    if (!trimmedName) {
-      setError("Room name is required.");
-      return;
-    }
+  if (!trimmedName) {
+    setError("Room name is required.");
+    return;
+  }
 
-    const room = createRoom({
+  try {
+    setError("");
+
+    const response = await api.post("/rooms", {
       name: trimmedName,
-      description: trimmedDescription,
     });
 
-    navigate(`/rooms/${room.id}`);
+    const room = response.data.data.room;
+
+    navigate(`/rooms/${room._id}`);
+  } catch (error) {
+    setError(
+      error.response?.data?.message ||
+        error.response?.data?.error ||
+        "Failed to create room. Please try again."
+    );
   }
+  finally {
+  setLoading(false);
+}
+}
 
   return (
     <div className="page-container">
@@ -79,9 +96,11 @@ function CreateRoom() {
             Cancel
           </button>
 
-          <button type="submit" className="primary-button">
-            Create room
-          </button>
+      <button type="submit"
+      className="primary-button"
+      disabled={loading}>
+        {loading ? "Creating..." : "Create room"}
+    </button>
         </div>
       </form>
     </div>
