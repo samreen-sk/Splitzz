@@ -62,7 +62,7 @@ function Dashboard() {
     };
   }, []);
 
-  const activeRooms = rooms.filter(
+  const activeRooms = apiRooms.filter(
   (room) =>
     room.status === "ACTIVE" 
 );
