@@ -6,44 +6,64 @@ const RoomMember = require("../models/roomMemberModel");
 const Settlement = require("../models/settlementModel");
 
 
+
 const createRoom = asyncHandler(async (req, res) => {
-    const { name } = req.body;
+  const name =
+    typeof req.body.name === "string"
+      ? req.body.name.trim()
+      : "";
 
-    if (!name || !name.trim()) {
-        res.status(400);
-        throw new Error("Room name is required");
-    }
+  const description =
+    typeof req.body.description === "string"
+      ? req.body.description.trim()
+      : "";
 
-    const user = await User.findById(req.user.userId);
+  if (!name) {
+    res.status(400);
+    throw new Error("Room name is required");
+  }
 
-    if (!user) {
-        res.status(404);
-        throw new Error("User not found");
-    }
+  if (name.length > 60) {
+    res.status(400);
+    throw new Error("Room name cannot exceed 60 characters");
+  }
 
-    const room = await Room.create({
-        name: name.trim(),
-        createdBy: user._id
-    });
+  if (description.length > 250) {
+    res.status(400);
+    throw new Error("Description cannot exceed 250 characters");
+  }
 
-    await RoomMember.create({
-        roomId: room._id,
-        userId: user._id,
-        email: user.email,
-        role: "OWNER",
-        status: "JOINED",
-        joinedAt: new Date()
-    });
+  const user = await User.findById(req.user.userId);
 
+  if (!user) {
+    res.status(404);
+    throw new Error("User not found");
+  }
 
-    res.status(201).json({
-        success: true,
-        message: "Room created successfully",
-        data: {
-            room
-        }
-    });
+  const room = await Room.create({
+    name,
+    description,
+    createdBy: user._id,
+  });
+
+  await RoomMember.create({
+    roomId: room._id,
+    userId: user._id,
+    email: user.email,
+    role: "OWNER",
+    status: "JOINED",
+    joinedAt: new Date(),
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Room created successfully",
+    data: {
+      room,
+    },
+  });
 });
+
 
 const getMyRooms = asyncHandler(async (req, res) => {
 
