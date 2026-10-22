@@ -14,37 +14,38 @@ function CreateRoom() {
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event) {
-  event.preventDefault();
+    event.preventDefault();
 
-  const trimmedName = name.trim();
-  const trimmedDescription = description.trim();
+    const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
 
-  if (!trimmedName) {
-    setError("Room name is required.");
-    return;
+    if (!trimmedName) {
+      setError("Room name is required.");
+      return;
+    }
+
+    try {
+      setError("");
+      setLoading(true);
+
+      const response = await api.post("/rooms", {
+        name: trimmedName,
+        description: trimmedDescription,
+      });
+
+      const room = response.data.data.room;
+
+      navigate(`/rooms/${room._id}`);
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+          error.response?.data?.error ||
+          "Failed to create room. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
-
-  try {
-    setError("");
-
-    const response = await api.post("/rooms", {
-      name: trimmedName,
-    });
-
-    const room = response.data.data.room;
-
-    navigate(`/rooms/${room._id}`);
-  } catch (error) {
-    setError(
-      error.response?.data?.message ||
-        error.response?.data?.error ||
-        "Failed to create room. Please try again."
-    );
-  }
-  finally {
-  setLoading(false);
-}
-}
 
   return (
     <div className="page-container">
