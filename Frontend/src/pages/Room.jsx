@@ -46,6 +46,11 @@
     const [endRoomError, setEndRoomError] = useState("");
     const [endRoomSuccess, setEndRoomSuccess] = useState("");
 
+    const [roomInvitations, setRoomInvitations] = useState([]);
+    const [invitationsLoading, setInvitationsLoading] = useState(true);
+    const [invitationsError, setInvitationsError] = useState("");
+    const [inviting, setInviting] = useState(false);
+
 
     useEffect(() => {
     let cancelled = false;
@@ -89,7 +94,44 @@
     };
   }, [roomId]);
 
-  
+  useEffect(() => {
+  let cancelled = false;
+
+  async function fetchRoomInvitations() {
+    try {
+      setInvitationsLoading(true);
+      setInvitationsError("");
+
+      const response = await api.get(
+        `/rooms/${roomId}/invitations`
+      );
+
+      if (!cancelled) {
+        setRoomInvitations(
+          response.data.data.invitations || []
+        );
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setInvitationsError(
+          error.response?.data?.message ||
+            "Failed to load room invitations."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setInvitationsLoading(false);
+      }
+    }
+  }
+
+  fetchRoomInvitations();
+
+  return () => {
+    cancelled = true;
+  };
+}, [roomId]);
+
 useEffect(() => {
   let cancelled = false;
 
@@ -250,65 +292,53 @@ async function handleEndRoom() {
 }
 
 
-    function handleInvite(event) {
-    event.preventDefault();
+async function handleInvite(event) {
+  event.preventDefault();
 
+  if (!isOwner || !isActive || inviting) return;
+
+  const email = inviteEmail.trim().toLowerCase();
+
+  if (!email) {
+    setInviteError("Please enter an email address.");
+    return;
+  }
+
+  try {
+    setInviting(true);
     setInviteError("");
     setInviteSuccess("");
 
-    const email = inviteEmail.trim().toLowerCase();
-
-    if (!isOwner) {
-      setInviteError("Only the room owner can invite members.");
-      return;
-    }
-
-    if (!isActive) {
-      setInviteError("You cannot invite members to an ended room.");
-      return;
-    }
-
-    if (!email) {
-      setInviteError("Please enter an email address.");
-      return;
-    }
-
-    const invitedUser = users.find(
-      (user) => user.email?.toLowerCase() === email
+    const response = await api.post(
+      `/rooms/${roomId}/members`,
+      { email }
     );
 
-    if (invitedUser && room.memberIds?.includes(invitedUser.id)) {
-      setInviteError("This user is already a member of the room.");
-      return;
-    }
+    setInviteSuccess(
+      response.data.message || "Invitation created successfully."
+    );
 
-  const duplicateInvitation = invitations.some(
-  (invitation) =>
-    invitation.roomId === room.id &&
-    invitation.email?.toLowerCase() === email &&
-    invitation.status === "PENDING"
-);
+    setInviteEmail("");
 
-if (duplicateInvitation) {
-  setInviteError("A pending invitation already exists for this email.");
-  return;
-}
+    // Reload the persisted invitation list.
+    const invitationsResponse = await api.get(
+      `/rooms/${roomId}/invitations`
+    );
 
-addInvitation({
-  roomId: room.id,
-  email,
-  userId: invitedUser?.id || null,
-  invitedBy: currentUser.id,
-});
+    setRoomInvitations(
+      invitationsResponse.data.data.invitations || []
+    );
+  } catch (error) {
+    setInviteError(
+      error.response?.data?.message ||
+        "Failed to create invitation."
+    );
+  } finally {
+    setInviting(false);
+  }
+}  
 
-setInviteEmail("");
 
-setInviteSuccess(
-  invitedUser
-    ? `Invitation created for ${invitedUser.name}.`
-    : "Invitation created. The recipient can register with this email and then accept it."
-);
-    }
     return (
       <div className="page-container">
         <div className="room-detail-header">
@@ -421,10 +451,14 @@ setInviteSuccess(
           required
         />
 
-        <button type="submit" className="primary-button">
-          Send invitation
-        </button>
-      </div>
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={inviting}
+            >
+              {inviting ? "Sending..." : "Send invitation"}
+          </button>
+        </div>
 
       {inviteError && <p className="form-error">{inviteError}</p>}
       {inviteSuccess && (
@@ -433,43 +467,42 @@ setInviteSuccess(
     </form>
   )}
 {/* Invitations sent for this room */}
+
 {isOwner && (
   <div className="room-invitations">
     <h3>Room invitations</h3>
 
-    {invitations.filter(
-      (invitation) => invitation.roomId === room.id
-    ).length === 0 ? (
+    {invitationsLoading ? (
+      <p className="muted">Loading invitations...</p>
+    ) : invitationsError ? (
+      <p className="form-error">{invitationsError}</p>
+    ) : roomInvitations.length === 0 ? (
       <p className="muted">No invitations sent yet.</p>
     ) : (
-      invitations
-        .filter((invitation) => invitation.roomId === room.id)
-        .map((invitation) => (
-          <div
-            className="room-invitation-row"
-            key={invitation.id}
-          >
-            <div className="room-invitation-info">
-              <strong>{invitation.email}</strong>
-              <span className="muted">
-                Invited on{" "}
-                {invitation.createdAt
-                  ? new Date(
-                      invitation.createdAt
-                    ).toLocaleDateString("en-IN")
-                  : "—"}
-              </span>
-            </div>
-
-            <span
-              className={`invitation-status ${
-                invitation.status?.toLowerCase() || "pending"
-              }`}
-            >
-              {invitation.status || "PENDING"}
+      roomInvitations.map((invitation) => (
+        <div
+          className="room-invitation-row"
+          key={invitation._id}
+        >
+          <div className="room-invitation-info">
+            <strong>{invitation.email}</strong>
+            <span className="muted">
+              Invited on{" "}
+              {invitation.createdAt
+                ? new Date(
+                    invitation.createdAt
+                  ).toLocaleDateString("en-IN")
+                : "—"}
             </span>
           </div>
-        ))
+
+          <span
+            className={`invitation-status ${invitation.status.toLowerCase()}`}
+          >
+            {invitation.status}
+          </span>
+        </div>
+      ))
     )}
   </div>
 )}

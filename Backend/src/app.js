@@ -23,8 +23,8 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/v1/users", userRoutes);
-app.use("/api/v1/rooms", roomRoutes);
 app.use("/api/v1/rooms",roomMemberRoutes);
+app.use("/api/v1/rooms", roomRoutes);
 app.use("/api/v1/rooms",expenseRoutes);
 app.use("/api/v1/rooms",balanceRoutes);
 app.use("/api/v1/rooms",settlementRoutes);

@@ -1,67 +1,72 @@
+
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useApp } from "../context/AppContext";
+import api from "../services/api";
 
 function Invitations() {
-  const {
-    currentUser,
-    users,
-    rooms,
-    invitations,
-    addMember,
-    updateInvitation,
-  } = useApp();
+  const [invitations, setInvitations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionLoading, setActionLoading] = useState("");
 
-  const myInvitations = invitations.filter(
-    (invitation) =>
-      invitation.userId === currentUser?.id ||
-      invitation.email?.toLowerCase() ===
-        currentUser?.email?.toLowerCase()
-  );
+  async function fetchInvitations() {
+    try {
+      setLoading(true);
+      setError("");
 
-  function handleAccept(invitation) {
-    const room = rooms.find(
-      (item) => item.id === invitation.roomId
-    );
+      const response = await api.get("/rooms/invitations");
 
-    if (!room) {
-      window.alert("This room no longer exists.");
+      setInvitations(
+        response.data.data.invitations || []
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Failed to load invitations."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchInvitations();
+  }, []);
+
+  async function handleAccept(invitation) {
+    const roomId =
+      invitation.roomId?._id || invitation.roomId;
+
+    if (!roomId) {
+      setError("The invitation's room could not be found.");
       return;
     }
 
-    if (room.status !== "ACTIVE") {
-      window.alert("You cannot join an ended room.");
-      return;
+    try {
+      setActionLoading(String(roomId));
+      setError("");
+
+      await api.patch(
+        `/rooms/${roomId}/members/accept`
+      );
+
+      await fetchInvitations();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Failed to accept the invitation."
+      );
+    } finally {
+      setActionLoading("");
     }
-
-    const alreadyMember = room.memberIds?.includes(currentUser.id);
-
-    if (!alreadyMember) {
-      addMember(room.id, currentUser.id);
-    }
-
-    updateInvitation(invitation.id, {
-      status: "ACCEPTED",
-      userId: currentUser.id,
-      respondedAt: new Date().toISOString(),
-    });
   }
 
-  function handleReject(invitation) {
-    updateInvitation(invitation.id, {
-      status: "REJECTED",
-      respondedAt: new Date().toISOString(),
-    });
-  }
-
-  function getInviterName(invitedBy) {
+  if (loading) {
     return (
-      users.find((user) => user.id === invitedBy)?.name ||
-      "A room member"
+      <div className="page-container">
+        <p>Loading invitations...</p>
+      </div>
     );
-  }
-
-  function getInvitationRoom(invitation) {
-    return rooms.find((room) => room.id === invitation.roomId);
   }
 
   return (
@@ -74,11 +79,17 @@ function Invitations() {
         </p>
       </div>
 
-      {myInvitations.length === 0 ? (
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {invitations.length === 0 ? (
         <div className="empty-state">
-          <h3>No invitations yet</h3>
+          <h3>No pending invitations</h3>
           <p>
-            When someone invites you to a room, it will appear here.
+            Invitations sent to your registered email will appear here.
           </p>
 
           <Link to="/dashboard" className="primary-button">
@@ -87,61 +98,46 @@ function Invitations() {
         </div>
       ) : (
         <div className="invitation-list">
-          {myInvitations.map((invitation) => {
-            const room = getInvitationRoom(invitation);
-            const isPending = invitation.status === "PENDING";
+          {invitations.map((invitation) => {
+            const room = invitation.roomId;
+            const roomId = room?._id;
+            const roomName = room?.name || "Invited room";
+            const isActive = room?.status === "ACTIVE";
 
             return (
               <article
                 className="invitation-card"
-                key={invitation.id}
+                key={invitation._id}
               >
                 <div className="invitation-main">
                   <div className="room-icon">
-                    {room?.name?.charAt(0)?.toUpperCase() || "R"}
+                    {roomName.charAt(0).toUpperCase()}
                   </div>
 
                   <div className="invitation-info">
-                    <h3>{room?.name || "Room unavailable"}</h3>
-
+                    <h3>{roomName}</h3>
                     <p className="muted">
-                      Invited by {getInviterName(invitation.invitedBy)}
+                      Invitation for {invitation.email}
                     </p>
-
-                    <p className="muted">
-                      {room?.description || "No description"}
-                    </p>
-
-                    <span
-                      className={
-                        isPending
-                          ? "invitation-status pending"
-                          : invitation.status === "ACCEPTED"
-                            ? "invitation-status accepted"
-                            : "invitation-status rejected"
-                      }
-                    >
-                      {invitation.status}
+                    <span className="invitation-status pending">
+                      PENDING
                     </span>
                   </div>
                 </div>
 
-                {isPending && room?.status === "ACTIVE" && (
+                {isActive && (
                   <div className="invitation-actions">
                     <button
                       type="button"
                       className="primary-button"
+                      disabled={
+                        actionLoading === String(roomId)
+                      }
                       onClick={() => handleAccept(invitation)}
                     >
-                      Accept
-                    </button>
-
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => handleReject(invitation)}
-                    >
-                      Reject
+                      {actionLoading === String(roomId)
+                        ? "Accepting..."
+                        : "Accept"}
                     </button>
                   </div>
                 )}

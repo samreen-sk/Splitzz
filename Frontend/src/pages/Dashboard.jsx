@@ -26,6 +26,9 @@ function Dashboard() {
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState("");
 
+  const [apiInvitations, setApiInvitations] = useState([]);
+  const [invitationsLoading, setInvitationsLoading] = useState(true);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -62,6 +65,37 @@ function Dashboard() {
     };
   }, []);
 
+  useEffect(() => {
+  let cancelled = false;
+
+  async function fetchInvitations() {
+    try {
+      const response = await api.get("/rooms/invitations");
+
+      if (!cancelled) {
+        setApiInvitations(
+          response.data.data.invitations || []
+        );
+      }
+    } catch (error) {
+      console.error(
+        "Failed to fetch invitations:",
+        error.response?.data || error.message
+      );
+    } finally {
+      if (!cancelled) {
+        setInvitationsLoading(false);
+      }
+    }
+  }
+
+  fetchInvitations();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
   const activeRooms = apiRooms.filter(
   (room) =>
     room.status === "ACTIVE" 
@@ -80,14 +114,9 @@ function Dashboard() {
     0
   );
 
-  const pendingInvitations = invitations.filter(
+  const pendingInvitations = apiInvitations.filter(
     (invitation) =>
-      invitation.status === "PENDING" &&
-      (
-        invitation.userId === currentUser?.id ||
-        invitation.email?.toLowerCase() ===
-          currentUser?.email?.toLowerCase()
-      )
+      invitation.status === "PENDING" 
   );
 
   const activeSettlements = settlements.filter(
@@ -137,6 +166,8 @@ function Dashboard() {
       || "Unknown user";
   }
 
+  
+
   return (
     <div className="dashboard">
     <section className="dashboard-welcome">
@@ -150,8 +181,8 @@ function Dashboard() {
 
     <div className="welcome-actions">
       <Link to="/invitations" className="secondary-button">
-        Invitations ({pendingInvitations.length})
-      </Link>
+        Invitations ({invitationsLoading ? "..." : pendingInvitations.length})
+    </Link>
 
       <Link to="/rooms/new" className="primary-button">
         + Create room
