@@ -189,9 +189,39 @@ const getRoomMembers = asyncHandler(async (req, res) => {
 });
 
 
+const getRoomInvitations = asyncHandler(async (req, res) => {
+  const { roomId } = req.params;
+
+  const room = await Room.findById(roomId);
+
+  if (!room) {
+    res.status(404);
+    throw new Error("Room not found");
+  }
+
+  // Only the room creator can view invitations sent for this room.
+  if (String(room.createdBy) !== String(req.user.userId)) {
+    res.status(403);
+    throw new Error("Only the room owner can view room invitations");
+  }
+
+  const invitations = await RoomMember.find({
+    roomId,
+    role: "MEMBER",
+  }).sort({ createdAt: -1 });
+
+  res.status(200).json({
+    success: true,
+    count: invitations.length,
+    data: { invitations },
+  });
+});
+
+
 module.exports = {
     inviteMember,
     acceptInvitation,
     getMyInvitations,
-    getRoomMembers
+    getRoomMembers,
+    getRoomInvitations
 };

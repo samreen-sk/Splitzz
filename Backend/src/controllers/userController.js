@@ -8,58 +8,67 @@ const {hashPassword,comparePassword} = require("../utils/passwordUtils");
 const RoomMember = require("../models/roomMemberModel");
 
 
-const registerUser = asyncHandler(async(req,res)=>{
-    const {name, email ,password} = req.body;
-    if(!email || !name || !password){
-        res.status(400);
-        throw new Error("All fields Are Mandatory");
-    }
 
-    const existingUser = await User.findOne({email});
+const registerUser = asyncHandler(async (req, res) => {
+  const name =
+    typeof req.body.name === "string"
+      ? req.body.name.trim()
+      : "";
 
-    if(existingUser){
-        res.status(400);
-        throw new Error("This email id is already existing");
-    }
+  const email =
+    typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
 
-    const hashedPassword = await hashPassword(password);
+  const { password } = req.body;
 
-    const user = await User.create({
-        name,
-        email,
-        password : hashedPassword
-    });
+  if (!name || !email || !password) {
+    res.status(400);
+    throw new Error("All fields are mandatory");
+  }
 
-    await RoomMember.updateMany(
+  const existingUser = await User.findOne({ email });
+
+  if (existingUser) {
+    res.status(400);
+    throw new Error("This email is already registered");
+  }
+
+  const hashedPassword = await hashPassword(password);
+
+  const user = await User.create({
+    name,
+    email,
+    password: hashedPassword,
+  });
+
+  await RoomMember.updateMany(
     {
-        email: user.email,
-        userId: null,
-        status: "PENDING"
+      email,
+      userId: null,
+      status: "PENDING",
     },
     {
-        $set: {
-            userId: user._id
-        }
+      $set: { userId: user._id },
     }
-);
+  );
 
-    const token = generateToken(user._id.toString());
+  const token = generateToken(user._id.toString());
 
-    res.status(201);
-    res.json({
-        success : true,
-        message : "User Registered Successfully",
-        data : {
-            user :{
-                id : user._id,
-                name : user.name,
-                email : user.email
-            },
-            token
-        }
-    });
-
+  res.status(201).json({
+    success: true,
+    message: "User registered successfully",
+    data: {
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+      token,
+    },
+  });
 });
+
 
 
 const loginUser = asyncHandler(async (req, res) => {
