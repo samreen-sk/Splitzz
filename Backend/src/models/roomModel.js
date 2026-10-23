@@ -15,6 +15,13 @@ const roomSchema = new mongoose.Schema(
             maxlength: 250,
         },
 
+        description: {
+        type: String,
+        trim: true,
+        default: "",
+        maxlength: 250,
+        },
+
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

@@ -5,12 +5,31 @@ const User = require("../models/userModel");
 const RoomMember = require("../models/roomMemberModel");
 const Settlement = require("../models/settlementModel");
 
-const createRoom = asyncHandler(async (req, res) => {
-    const { name, description = "" } = req.body;
 
-    if (!name || !name.trim()) {
+const createRoom = asyncHandler(async (req, res) => {
+    const name =
+        typeof req.body.name === "string"
+            ? req.body.name.trim()
+            : "";
+
+    const description =
+        typeof req.body.description === "string"
+            ? req.body.description.trim()
+            : "";
+
+    if (!name) {
         res.status(400);
         throw new Error("Room name is required");
+    }
+
+    if (name.length > 60) {
+        res.status(400);
+        throw new Error("Room name cannot exceed 60 characters");
+    }
+
+    if (description.length > 250) {
+        res.status(400);
+        throw new Error("Description cannot exceed 250 characters");
     }
 
     const user = await User.findById(req.user.userId);
@@ -19,25 +38,11 @@ const createRoom = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error("User not found");
     }
-    const trimmedDescription =
-        typeof description === "string"
-            ? description.trim()
-            : description;
-
-    if (
-        typeof trimmedDescription !== "string" ||
-        trimmedDescription.length > 250
-    ) {
-        res.status(400);
-        throw new Error(
-            "Description must be 250 characters or fewer"
-        );
-    }
 
     const room = await Room.create({
-        name: name.trim(),
-        description: trimmedDescription,
-        createdBy: user._id
+        name,
+        description,
+        createdBy: user._id,
     });
 
     await RoomMember.create({
@@ -46,16 +51,15 @@ const createRoom = asyncHandler(async (req, res) => {
         email: user.email,
         role: "OWNER",
         status: "JOINED",
-        joinedAt: new Date()
+        joinedAt: new Date(),
     });
-
 
     res.status(201).json({
         success: true,
         message: "Room created successfully",
         data: {
-            room
-        }
+            room,
+        },
     });
 });
 

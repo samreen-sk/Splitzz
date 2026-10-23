@@ -37,6 +37,16 @@
     const [inviteError, setInviteError] = useState("");
     const [inviteSuccess, setInviteSuccess] = useState("");
 
+    
+    const [roomMembers, setRoomMembers] = useState([]);
+    const [membersLoading, setMembersLoading] = useState(true);
+    const [membersError, setMembersError] = useState("");
+
+    const [endingRoom, setEndingRoom] = useState(false);
+    const [endRoomError, setEndRoomError] = useState("");
+    const [endRoomSuccess, setEndRoomSuccess] = useState("");
+
+
     useEffect(() => {
     let cancelled = false;
 
@@ -79,6 +89,44 @@
     };
   }, [roomId]);
 
+  
+useEffect(() => {
+  let cancelled = false;
+
+  async function fetchRoomMembers() {
+    try {
+      setMembersLoading(true);
+      setMembersError("");
+
+      const response = await api.get(
+        `/rooms/${roomId}/members`
+      );
+
+      if (!cancelled) {
+        setRoomMembers(response.data.data.members || []);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setMembersError(
+          error.response?.data?.message ||
+            "Failed to load room members."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setMembersLoading(false);
+      }
+    }
+  }
+
+  fetchRoomMembers();
+
+  return () => {
+    cancelled = true;
+  };
+}, [roomId]);
+
+
     if (loading) {
       return (
         <div className="empty-state">
@@ -118,9 +166,20 @@
     const isActive = room.status === "ACTIVE";
 
 
-    const roomUsers = (room.memberIds || [])
-      .map((memberId) => users.find((user) => user.id === memberId))
-      .filter(Boolean);
+    
+const roomUsers = roomMembers.map((member) => {
+  const user = member.userId;
+
+  return {
+    id: String(
+      user?._id || user?.id || member.userId || member._id
+    ),
+    name: user?.name || member.email || "Unknown member",
+    email: user?.email || member.email || "",
+    role: member.role,
+  };
+});
+
 
     const roomExpenses = expenses.filter(
       (expense) => expense.roomId === room.id
@@ -139,25 +198,57 @@
       (settlement) => settlement.status !== "COMPLETED"
     ).length;
 
-    function handleEndRoom() {
-      if (!isOwner || !isActive) return;
 
-      if (unsettledCount > 0) {
-        window.alert(
-          "This room cannot be ended until all settlements are completed."
-        );
-        return;
-      }
+async function handleEndRoom() {
+  if (!isOwner || !isActive || endingRoom) {
+    return;
+  }
 
-      const confirmed = window.confirm(
-        `Are you sure you want to end "${room.name}"?`
-      );
+  const confirmed = window.confirm(
+    `Are you sure you want to end "${room.name}"?`
+  );
 
-      if (confirmed) {
-        endRoom(room.id);
-        navigate("/history");
-      }
-    }
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    setEndingRoom(true);
+    setEndRoomError("");
+    setEndRoomSuccess("");
+
+    const response = await api.patch(
+      `/rooms/${room.id}/end`
+    );
+
+    const endedRoom = response.data.data.room;
+
+    setRoom((previousRoom) => ({
+      ...previousRoom,
+      ...endedRoom,
+      id: String(endedRoom._id || endedRoom.id),
+      createdBy:
+        typeof endedRoom.createdBy === "object"
+          ? String(
+              endedRoom.createdBy._id ||
+                endedRoom.createdBy.id
+            )
+          : String(endedRoom.createdBy),
+    }));
+
+    setEndRoomSuccess(
+      response.data.message || "Room ended successfully."
+    );
+  } catch (error) {
+    setEndRoomError(
+      error.response?.data?.message ||
+        "Failed to end the room. Please try again."
+    );
+  } finally {
+    setEndingRoom(false);
+  }
+}
+
 
     function handleInvite(event) {
     event.preventDefault();
@@ -254,16 +345,32 @@ setInviteSuccess(
             </div>
           </div>
 
+          
           {isOwner && isActive && (
             <button
               type="button"
               className="danger-button"
               onClick={handleEndRoom}
+              disabled={endingRoom}
             >
-              End room
+              {endingRoom ? "Ending room..." : "End room"}
             </button>
           )}
+
         </div>
+        
+        {endRoomError && (
+          <p className="form-error" role="alert">
+            {endRoomError}
+          </p>
+        )}
+
+        {endRoomSuccess && (
+          <p className="invite-success" role="status">
+            {endRoomSuccess}
+          </p>
+        )}
+
 
         <section className="room-detail-stats">
           <article className="stat-card">
@@ -366,27 +473,62 @@ setInviteSuccess(
     )}
   </div>
 )}
-          <div className="member-list">
-            {roomUsers.map((user) => (
-              <article className="member-row" key={user.id}>
-                <div className="member-avatar">
-                  {user.name?.charAt(0)?.toUpperCase() || "U"}
-                </div>
+      
+{membersLoading ? (
+  <p className="muted">Loading members...</p>
+) : membersError ? (
+  <div className="empty-state">
+    <p>{membersError}</p>
+    <button
+      type="button"
+      className="secondary-button"
+      onClick={() => {
+        setMembersError("");
+        setMembersLoading(true);
 
-                <div className="member-info">
-                  <strong>
-                    {user.name}
-                    {user.id === currentUser?.id ? " (You)" : ""}
-                  </strong>
-                  <span className="muted">{user.email}</span>
-                </div>
+        api
+          .get(`/rooms/${roomId}/members`)
+          .then((response) => {
+            setRoomMembers(response.data.data.members || []);
+          })
+          .catch((error) => {
+            setMembersError(
+              error.response?.data?.message ||
+                "Failed to load room members."
+            );
+          })
+          .finally(() => setMembersLoading(false));
+      }}
+    >
+      Retry
+    </button>
+  </div>
+) : roomUsers.length === 0 ? (
+  <p className="muted">No joined members found.</p>
+) : (
+  <div className="member-list">
+    {roomUsers.map((user) => (
+      <article className="member-row" key={user.id}>
+        <div className="member-avatar">
+          {user.name?.charAt(0)?.toUpperCase() || "U"}
+        </div>
 
-                {user.id === room.createdBy && (
-                  <span className="owner-badge">Owner</span>
-                )}
-              </article>
-            ))}
-          </div>
+        <div className="member-info">
+          <strong>
+            {user.name}
+            {user.id === currentUser?.id ? " (You)" : ""}
+          </strong>
+          <span className="muted">{user.email}</span>
+        </div>
+
+        {user.role === "OWNER" && (
+          <span className="owner-badge">Owner</span>
+        )}
+      </article>
+    ))}
+  </div>
+)}
+
         </section>
          <BalanceSummary
           roomUsers={roomUsers}

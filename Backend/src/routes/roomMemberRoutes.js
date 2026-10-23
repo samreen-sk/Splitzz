@@ -1,6 +1,6 @@
 const express = require("express");
 
-const {inviteMember,acceptInvitation,getRoomMembers} = require("../controllers/roomMemberController");
+const {inviteMember,acceptInvitation,getMyInvitations, getRoomMembers} = require("../controllers/roomMemberController");
 
 const userMiddleware = require("../middleware/userMiddleware");
 
@@ -11,5 +11,7 @@ router.post("/:roomId/members",userMiddleware,inviteMember);
 router.patch("/:roomId/members/accept",userMiddleware,acceptInvitation);
 
 router.get("/:roomId/members",userMiddleware,getRoomMembers);
+
+router.get("/invitations", userMiddleware, getMyInvitations);
 
 module.exports = router;
