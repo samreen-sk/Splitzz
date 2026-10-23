@@ -7,6 +7,13 @@ const roomSchema = new mongoose.Schema(
             required: true,
             trim: true
         },
+        
+        description: {
+            type: String,
+            trim: true,
+            default: "",
+            maxlength: 250,
+        },
 
         description: {
         type: String,
