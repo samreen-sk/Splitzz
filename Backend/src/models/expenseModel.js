@@ -34,6 +34,12 @@ const expenseSchema = new mongoose.Schema(
             trim: true
         },
 
+        expenseDate: {
+        type: Date,
+        required: true,
+        default: Date.now
+    },
+
         amount: {
             type: Number,
             required: true,
