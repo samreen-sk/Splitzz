@@ -14,12 +14,27 @@ const addExpense = asyncHandler(async (req, res) => {
         paidBy,
         participants,
         splitType,
-        splits
+        splits,
+        expenseDate
     } = req.body;
 
     if (!expenseName || !expenseName.trim()) {
         res.status(400);
         throw new Error("Expense name is required");
+    }
+
+    const parsedExpenseDate = expenseDate
+        ? new Date(expenseDate)
+        : new Date();
+
+    if (Number.isNaN(parsedExpenseDate.getTime())) {
+        res.status(400);
+        throw new Error("A valid expense date is required");
+    }
+
+    if (parsedExpenseDate > new Date()) {
+        res.status(400);
+        throw new Error("Expense date cannot be in the future");
     }
 
     if (amount === undefined || amount === null) {
@@ -282,6 +297,8 @@ const addExpense = asyncHandler(async (req, res) => {
 
         expenseName:
             expenseName.trim(),
+
+        expenseDate: parsedExpenseDate,
 
         amount:
             expenseAmount,
