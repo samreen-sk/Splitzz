@@ -1,5 +1,5 @@
 const asyncHandler = require("../utils/asyncHandler");
-
+const Settlement = require("../models/settlementModel");
 const Room = require("../models/roomModel");
 const RoomMember = require("../models/roomMemberModel");
 const Expense = require("../models/expenseModel");
@@ -113,6 +113,25 @@ const getRoomBalances = asyncHandler(async (req, res) => {
     });
 
 });
+
+const completedSettlements = await Settlement.find({
+    roomId,
+    status: "COMPLETED"
+});
+
+for (const settlement of completedSettlements) {
+    const payerId = settlement.from.toString();
+    const receiverId = settlement.to.toString();
+    const amount = settlement.amount;
+
+    if (balances.has(payerId)) {
+        balances.get(payerId).balance += amount;
+    }
+
+    if (balances.has(receiverId)) {
+        balances.get(receiverId).balance -= amount;
+    }
+}
 
 
 module.exports = {
