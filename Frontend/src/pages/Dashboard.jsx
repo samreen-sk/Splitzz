@@ -34,6 +34,10 @@ function Dashboard() {
   const [dashboardDataLoading, setDashboardDataLoading] = useState(true);
   const [dashboardDataError, setDashboardDataError] = useState("");
 
+  const [apiSettlements, setApiSettlements] = useState([]);
+  const [settlementsLoading, setSettlementsLoading] = useState(true);
+  const [settlementsError, setSettlementsError] = useState("");
+
   useEffect(() => {
     let cancelled = false;
 
@@ -171,6 +175,62 @@ useEffect(() => {
 }, [apiRooms, roomsLoading]);
 
 
+useEffect(() => {
+  if (roomsLoading) return;
+
+  let cancelled = false;
+
+  async function fetchSettlements() {
+    try {
+      setSettlementsLoading(true);
+      setSettlementsError("");
+
+      const results = await Promise.all(
+        apiRooms.map(async (room) => {
+          const response = await api.get(
+            `/rooms/${room.id}/settlements`
+          );
+
+          return (response.data.data.settlements || []).map(
+            (settlement) => ({
+              ...settlement,
+              roomId: room.id,
+              fromId: String(
+                settlement.from?._id || settlement.from
+              ),
+              toId: String(
+                settlement.to?._id || settlement.to
+              ),
+            })
+          );
+        })
+      );
+
+      if (!cancelled) {
+        setApiSettlements(results.flat());
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setSettlementsError(
+          error.response?.data?.message ||
+            "Failed to load dashboard settlements."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setSettlementsLoading(false);
+      }
+    }
+  }
+
+  fetchSettlements();
+
+  return () => {
+    cancelled = true;
+  };
+}, [apiRooms, roomsLoading]);
+
+
   const activeRooms = apiRooms.filter(
   (room) =>
     room.status === "ACTIVE" 
@@ -195,34 +255,32 @@ useEffect(() => {
       invitation.status === "PENDING" 
   );
 
-  const activeSettlements = settlements.filter(
-    (settlement) =>
-      activeRoomIds.has(settlement.roomId) &&
-      settlement.status !== "COMPLETED" &&
-      settlement.status !== "REJECTED"
+  const activeSettlements = apiSettlements.filter(
+  (settlement) =>
+    activeRoomIds.has(String(settlement.roomId)) &&
+    settlement.status !== "COMPLETED" &&
+    settlement.status !== "REJECTED"
+);
+
+const moneyOwedToYou = activeSettlements
+  .filter(
+    (settlement) => settlement.toId === String(currentUser?.id)
+  )
+  .reduce(
+    (total, settlement) =>
+      total + (Number(settlement.amount) || 0),
+    0
   );
 
-  const moneyOwedToYou = activeSettlements
-    .filter(
-      (settlement) =>
-        settlement.receiverId === currentUser?.id
-    )
-    .reduce(
-      (total, settlement) =>
-        total + (Number(settlement.amount) || 0),
-      0
-    );
-
-  const moneyYouOwe = activeSettlements
-    .filter(
-      (settlement) =>
-        settlement.payerId === currentUser?.id
-    )
-    .reduce(
-      (total, settlement) =>
-        total + (Number(settlement.amount) || 0),
-      0
-    );
+const moneyYouOwe = activeSettlements
+  .filter(
+    (settlement) => settlement.fromId === String(currentUser?.id)
+  )
+  .reduce(
+    (total, settlement) =>
+      total + (Number(settlement.amount) || 0),
+    0
+  );
 
   const recentExpenses = [...activeExpenses]
     .sort(

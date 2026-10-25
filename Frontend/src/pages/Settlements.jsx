@@ -1,10 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import {
-  calculateMemberBalances,
-  calculateSuggestedPayments,
-} from "../utils/balanceUtils";
+import api from "../services/api";
+import { calculateSuggestedPayments } from "../utils/balanceUtils";
 
 function formatCurrency(amount = 0) {
   return new Intl.NumberFormat("en-IN", {
@@ -16,205 +14,103 @@ function formatCurrency(amount = 0) {
 
 function Settlements() {
   const { roomId } = useParams();
+  const { currentUser } = useApp();
 
-  const {
-    currentUser,
-    users,
-    rooms,
-    expenses,
-    settlements,
-    addSettlement,
-    updateSettlement,
-  } = useApp();
+  const [room, setRoom] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [balances, setBalances] = useState([]);
+  const [roomSettlements, setRoomSettlements] = useState([]);
 
-  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-  const room = rooms.find((item) => item.id === roomId);
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-  const roomUsers = useMemo(() => {
-    if (!room) return [];
+      const [
+        roomResponse,
+        membersResponse,
+        balancesResponse,
+        settlementsResponse,
+      ] = await Promise.all([
+        api.get(`/rooms/${roomId}`),
+        api.get(`/rooms/${roomId}/members`),
+        api.get(`/rooms/${roomId}/balances`),
+        api.get(`/rooms/${roomId}/settlements`),
+      ]);
 
-    return room.memberIds
-      .map((memberId) => users.find((user) => user.id === memberId))
-      .filter(Boolean);
-  }, [room, users]);
+      const fetchedRoom = roomResponse.data.data.room;
 
-  const roomExpenses = expenses.filter(
-    (expense) => expense.roomId === roomId
+      setRoom({
+        ...fetchedRoom,
+        id: String(fetchedRoom._id),
+        createdBy: String(
+          fetchedRoom.createdBy?._id || fetchedRoom.createdBy
+        ),
+      });
+
+      setMembers(membersResponse.data.data.members || []);
+      setBalances(balancesResponse.data.data.balances || []);
+      setRoomSettlements(
+        settlementsResponse.data.data.settlements || []
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Failed to load room settlements."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const memberIds = useMemo(
+    () =>
+      new Set(
+        members
+          .filter((member) => member.userId)
+          .map((member) =>
+            String(member.userId._id || member.userId.id)
+          )
+      ),
+    [members]
   );
 
-  const roomSettlements = settlements.filter(
-    (settlement) => settlement.roomId === roomId
-  );
-  const hasUnresolvedSettlement = roomSettlements.some(
-  (settlement) =>
-    settlement.status === "PENDING" ||
-    settlement.status === "AWAITING_CONFIRMATION"
-);
+  const currentUserId = String(currentUser?.id || "");
 
-  const isMember = room?.memberIds.includes(currentUser?.id);
+  const isMember = memberIds.has(currentUserId);
 
-  const balances = useMemo(
-  () => calculateMemberBalances(roomUsers, roomExpenses, roomSettlements),
-  [roomUsers, roomExpenses, roomSettlements]
-);
-
-  const suggestions = useMemo(
-    () => calculateSuggestedPayments(balances),
+  const normalizedBalances = useMemo(
+    () =>
+      balances.map((member) => ({
+        userId: String(member.userId),
+        name: member.name,
+        email: member.email,
+        netBalancePaise: Math.round(
+          (Number(member.balance) || 0) * 100
+        ),
+      })),
     [balances]
   );
 
-  function generateSettlements() {
-    setError("");
-    setMessage("");
-    if (hasUnresolvedSettlement) {
-    setMessage("Resolve pending payments before generating settlements.");
-    return;
-    }
-    if (!room || !isMember) {
-      setError("You are not a member of this room.");
-      return;
-    }
+  const suggestions = useMemo(
+    () => calculateSuggestedPayments(normalizedBalances),
+    [normalizedBalances]
+  );
 
-    if (room.status !== "ACTIVE") {
-      setError("Settlements cannot be generated for an ended room.");
-      return;
-    }
-
-    if (suggestions.length === 0) {
-      setMessage("There are no outstanding balances to settle.");
-      return;
-    }
-
-    let createdCount = 0;
-
-    for (const suggestion of suggestions) {
-      const amountInPaise = Math.round(suggestion.amount * 100);
-
-      const alreadyExists = roomSettlements.some((settlement) => {
-      const isSamePayment =
-        settlement.payerId === suggestion.fromUserId &&
-        settlement.receiverId === suggestion.toUserId;
-
-      const isStillActive =
-        settlement.status === "PENDING" ||
-        settlement.status === "AWAITING_CONFIRMATION";
-
-        return isSamePayment && isStillActive;
-        });
-
-      if (alreadyExists) continue;
-
-      addSettlement({
-        roomId,
-        payerId: suggestion.fromUserId,
-        receiverId: suggestion.toUserId,
-        amount: suggestion.amount,
-      });
-
-      createdCount++;
-    }
-
-    setMessage(
-      createdCount > 0
-        ? `${createdCount} settlement(s) generated successfully.`
-        : "These settlements already exist. No duplicates were created."
-    );
-  }
-
-  function markAsPaid(settlement) {
-    setError("");
-    setMessage("");
-
-    if (settlement.payerId !== currentUser?.id) {
-      setError("Only the person who owes the money can mark it as paid.");
-      return;
-    }
-
-    if (settlement.status !== "PENDING") {
-      setError("This settlement is no longer awaiting payment.");
-      return;
-    }
-
-    updateSettlement(settlement.id, {
-      status: "AWAITING_CONFIRMATION",
-      paidAt: new Date().toISOString(),
-    });
-
-    setMessage("Payment marked as paid. Waiting for the receiver to confirm.");
-  }
-
-  function confirmPayment(settlement) {
-    setError("");
-    setMessage("");
-
-    if (settlement.receiverId !== currentUser?.id) {
-      setError("Only the receiver can confirm this payment.");
-      return;
-    }
-
-    if (settlement.status !== "AWAITING_CONFIRMATION") {
-      setError("This settlement is not awaiting confirmation.");
-      return;
-    }
-
-    updateSettlement(settlement.id, {
-      status: "COMPLETED",
-      confirmedAt: new Date().toISOString(),
-    });
-
-    setMessage("Payment confirmed. Settlement completed!");
-  }
-
-  function rejectPayment(settlement) {
-    setError("");
-    setMessage("");
-
-    if (settlement.receiverId !== currentUser?.id) {
-      setError("Only the receiver can reject this payment.");
-      return;
-    }
-
-    if (settlement.status !== "AWAITING_CONFIRMATION") {
-      setError("Only payments awaiting confirmation can be rejected.");
-      return;
-    }
-
-    updateSettlement(settlement.id, {
-      status: "REJECTED",
-      rejectedAt: new Date().toISOString(),
-    });
-
-    setMessage("Payment rejected. The settlement has not been completed.");
-  }
-
-  function getUserName(userId) {
-    return users.find((user) => user.id === userId)?.name || "Unknown user";
-  }
-
-  function getStatusLabel(status) {
-    const labels = {
-      PENDING: "Pending payment",
-      AWAITING_CONFIRMATION: "Awaiting confirmation",
-      COMPLETED: "Completed",
-      REJECTED: "Rejected",
-    };
-
-    return labels[status] || status;
-  }
-
-  if (!room || !isMember) {
-    return (
-      <div className="empty-state">
-        <h2>Access denied</h2>
-        <p>You are not a member of this room, or the room doesn't exist.</p>
-        <Link to="/dashboard" className="primary-button">
-          Back to Dashboard
-        </Link>
-      </div>
-    );
-  }
+  const hasUnresolvedSettlement = roomSettlements.some(
+    (settlement) =>
+      settlement.status === "PENDING" ||
+      settlement.status === "AWAITING_CONFIRMATION"
+  );
 
   const pendingCount = roomSettlements.filter(
     (item) => item.status === "PENDING"
@@ -228,6 +124,135 @@ function Settlements() {
     (item) => item.status === "COMPLETED"
   ).length;
 
+  function getStatusLabel(status) {
+    const labels = {
+      PENDING: "Pending payment",
+      AWAITING_CONFIRMATION: "Awaiting confirmation",
+      COMPLETED: "Completed",
+      REJECTED: "Rejected",
+    };
+
+    return labels[status] || status;
+  }
+
+  async function runAction(action, successMessage) {
+    try {
+      setActionLoading(action.key);
+      setError("");
+      setMessage("");
+
+      await action.request();
+
+      setMessage(successMessage);
+      await loadData();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "The action failed. Please try again."
+      );
+    } finally {
+      setActionLoading("");
+    }
+  }
+
+  async function generateSettlements() {
+    if (!room || !isMember) {
+      setError("You are not a member of this room.");
+      return;
+    }
+
+    if (room.status !== "ACTIVE") {
+      setError("Settlements cannot be generated for an ended room.");
+      return;
+    }
+
+    if (hasUnresolvedSettlement) {
+      setError("Resolve pending payments before generating settlements.");
+      return;
+    }
+
+    if (suggestions.length === 0) {
+      setMessage("There are no outstanding balances to settle.");
+      return;
+    }
+
+    await runAction(
+      {
+        key: "generate",
+        request: () =>
+          api.post(`/rooms/${roomId}/settlements/generate`),
+      },
+      "Settlements generated successfully."
+    );
+  }
+
+  async function markAsPaid(settlement) {
+    await runAction(
+      {
+        key: String(settlement._id),
+        request: () =>
+          api.patch(`/rooms/settlements/${settlement._id}/paid`),
+      },
+      "Payment marked as paid. Waiting for confirmation."
+    );
+  }
+
+  async function confirmPayment(settlement) {
+    await runAction(
+      {
+        key: String(settlement._id),
+        request: () =>
+          api.patch(`/rooms/settlements/${settlement._id}/confirm`),
+      },
+      "Payment confirmed successfully."
+    );
+  }
+
+  async function rejectPayment(settlement) {
+    const confirmed = window.confirm(
+      "Reject this payment confirmation? The outstanding balance will remain."
+    );
+
+    if (!confirmed) return;
+
+    await runAction(
+      {
+        key: String(settlement._id),
+        request: () =>
+          api.patch(`/rooms/settlements/${settlement._id}/reject`),
+      },
+      "Payment rejected. The outstanding balance remains."
+    );
+  }
+
+  if (loading) {
+    return <div className="empty-state">Loading settlements...</div>;
+  }
+
+  if (error && !room) {
+    return (
+      <div className="empty-state">
+        <h2>Unable to load settlements</h2>
+        <p>{error}</p>
+        <Link to="/dashboard" className="primary-button">
+          Back to Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  if (!room || !isMember) {
+    return (
+      <div className="empty-state">
+        <h2>Access denied</h2>
+        <p>You are not a joined member of this room.</p>
+        <Link to="/dashboard" className="primary-button">
+          Back to Dashboard
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="settlements-page">
       <div className="settlements-header">
@@ -239,7 +264,10 @@ function Settlements() {
           </p>
         </div>
 
-        <Link to={`/rooms/${roomId}`} className="secondary-button">
+        <Link
+          to={`/rooms/${roomId}`}
+          className="secondary-button"
+        >
           Back to room
         </Link>
       </div>
@@ -276,9 +304,37 @@ function Settlements() {
       <section className="dashboard-section">
         <div className="section-heading">
           <div>
+            <h2>Current balances</h2>
+            <p className="muted">
+              Positive means money owed to a member; negative means they owe money.
+            </p>
+          </div>
+        </div>
+
+        <div className="balance-grid">
+          {balances.map((member) => (
+            <article className="balance-card" key={String(member.userId)}>
+              <strong>{member.name}</strong>
+              <p className="muted">{member.email}</p>
+              <h3>{formatCurrency(member.balance)}</h3>
+              <span className="muted">
+                {member.balance > 0
+                  ? "Should receive"
+                  : member.balance < 0
+                    ? "Owes money"
+                    : "Settled"}
+              </span>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <div>
             <h2>Suggested settlements</h2>
             <p className="muted">
-              Generate payment records from the current room balances.
+              Suggested payments from the current backend balances.
             </p>
           </div>
         </div>
@@ -286,7 +342,7 @@ function Settlements() {
         {suggestions.length === 0 ? (
           <div className="empty-state">
             <h3>No outstanding balances</h3>
-            <p>There are no suggested payments based on the current expenses.</p>
+            <p>There are no suggested payments based on current balances.</p>
           </div>
         ) : (
           <div className="suggested-payments">
@@ -300,7 +356,6 @@ function Settlements() {
                   <span>pays</span>
                   <strong>{item.toName}</strong>
                 </div>
-
                 <strong className="payment-amount">
                   {formatCurrency(item.amount)}
                 </strong>
@@ -313,21 +368,28 @@ function Settlements() {
           <button
             type="button"
             className="primary-button generate-settlements-button"
+            disabled={
+              Boolean(actionLoading) ||
+              hasUnresolvedSettlement ||
+              suggestions.length === 0
+            }
             onClick={generateSettlements}
           >
-            Generate settlements
+            {actionLoading === "generate"
+              ? "Generating..."
+              : "Generate settlements"}
           </button>
-          
         )}
+
         {hasUnresolvedSettlement && (
-        <p className="muted">
-            Resolve pending payments before generating settlements.
-        </p>
+          <p className="muted">
+            Resolve pending payments before generating new settlements.
+          </p>
         )}
 
         {room.status !== "ACTIVE" && (
           <p className="muted">
-            This room has ended. You can still view existing settlements.
+            This room has ended. Existing settlements remain visible.
           </p>
         )}
       </section>
@@ -348,28 +410,33 @@ function Settlements() {
         {roomSettlements.length === 0 ? (
           <div className="empty-state">
             <h3>No settlements generated yet</h3>
-            <p>
-              Generate settlements above to create payment records.
-            </p>
+            <p>Generate settlements above to create payment records.</p>
           </div>
         ) : (
           <div className="settlement-record-list">
             {roomSettlements.map((settlement) => {
-              const isPayer = settlement.payerId === currentUser?.id;
-              const isReceiver = settlement.receiverId === currentUser?.id;
+              const fromId = String(
+                settlement.from?._id || settlement.from
+              );
+              const toId = String(
+                settlement.to?._id || settlement.to
+              );
+
+              const isPayer = fromId === currentUserId;
+              const isReceiver = toId === currentUserId;
 
               return (
                 <article
                   className="settlement-record"
-                  key={settlement.id}
+                  key={settlement._id}
                 >
                   <div className="settlement-record-icon">₹</div>
 
                   <div className="settlement-record-info">
                     <strong>
-                      {getUserName(settlement.payerId)}
+                      {settlement.from?.name || "Unknown member"}
                       {" → "}
-                      {getUserName(settlement.receiverId)}
+                      {settlement.to?.name || "Unknown member"}
                     </strong>
 
                     <span className="muted">
@@ -396,9 +463,12 @@ function Settlements() {
                       <button
                         type="button"
                         className="primary-button"
+                        disabled={Boolean(actionLoading)}
                         onClick={() => markAsPaid(settlement)}
                       >
-                        I Paid
+                        {actionLoading === String(settlement._id)
+                          ? "Updating..."
+                          : "I Paid"}
                       </button>
                     )}
 
@@ -408,6 +478,7 @@ function Settlements() {
                           <button
                             type="button"
                             className="primary-button"
+                            disabled={Boolean(actionLoading)}
                             onClick={() => confirmPayment(settlement)}
                           >
                             Confirm
@@ -416,6 +487,7 @@ function Settlements() {
                           <button
                             type="button"
                             className="danger-button"
+                            disabled={Boolean(actionLoading)}
                             onClick={() => rejectPayment(settlement)}
                           >
                             Reject
