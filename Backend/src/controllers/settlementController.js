@@ -28,6 +28,21 @@ const generateSettlements = asyncHandler(async (req, res) => {
         );
     }
 
+    
+const unresolvedSettlement = await Settlement.findOne({
+    roomId,
+    status: {
+        $in: ["PENDING", "AWAITING_CONFIRMATION"]
+    }
+});
+
+if (unresolvedSettlement) {
+    res.status(409);
+    throw new Error(
+        "Resolve existing pending settlements before generating new ones"
+    );
+}
+
     const members = await RoomMember.find({
         roomId,
         status: "JOINED"
@@ -235,19 +250,6 @@ for (const settlement of completedSettlements) {
 
 });
 
-const unresolvedSettlement = await Settlement.findOne({
-    roomId,
-    status: {
-        $in: ["PENDING", "AWAITING_CONFIRMATION"]
-    }
-});
-
-if (unresolvedSettlement) {
-    res.status(409);
-    throw new Error(
-        "Resolve existing pending settlements before generating new ones"
-    );
-}
 
 const getRoomSettlements = asyncHandler(
     async (req, res) => {

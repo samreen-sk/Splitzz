@@ -46,11 +46,13 @@ const settlementSchema = new mongoose.Schema(
             type: Date,
             default: null
         },
+
         
         rejectedAt: {
-        type: Date,
-        default: null
-    },
+            type: Date,
+            default: null
+        }
+
     },
     {
         timestamps: true

@@ -55,6 +55,10 @@
     const [expensesLoading, setExpensesLoading] = useState(true);
     const [expensesError, setExpensesError] = useState("");
 
+    const [roomBalances, setRoomBalances] = useState([]);
+    const [balancesLoading, setBalancesLoading] = useState(true);
+    const [balancesError, setBalancesError] = useState("");
+
 
     useEffect(() => {
     let cancelled = false;
@@ -211,6 +215,40 @@ useEffect(() => {
   };
 }, [roomId]);
 
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function fetchBalances() {
+    try {
+      setBalancesLoading(true);
+      setBalancesError("");
+
+      const response = await api.get(
+        `/rooms/${roomId}/balances`
+      );
+
+      if (!cancelled) {
+        setRoomBalances(response.data.data.balances || []);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setBalancesError(
+          error.response?.data?.message ||
+            "Failed to load room balances."
+        );
+      }
+    } finally {
+      if (!cancelled) setBalancesLoading(false);
+    }
+  }
+
+  fetchBalances();
+
+  return () => {
+    cancelled = true;
+  };
+}, [roomId]);
 
 
     if (loading) {
@@ -604,9 +642,9 @@ async function handleInvite(event) {
 
         </section>
          <BalanceSummary
-          roomUsers={roomUsers}
-          roomExpenses={roomExpenses}
-          roomSettlements={roomSettlements}
+          balances={roomBalances}
+          loading={balancesLoading}
+          error={balancesError}
         />
 
         <section className="dashboard-section">

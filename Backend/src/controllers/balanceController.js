@@ -89,6 +89,29 @@ const getRoomBalances = asyncHandler(async (req, res) => {
 
     }
 
+    
+const completedSettlements = await Settlement.find({
+    roomId,
+    status: "COMPLETED"
+});
+
+for (const settlement of completedSettlements) {
+    const payerId = settlement.from.toString();
+    const receiverId = settlement.to.toString();
+    const amount = settlement.amount;
+
+    // The debtor has paid, so reduce the amount they owe.
+    if (balances.has(payerId)) {
+        balances.get(payerId).balance += amount;
+    }
+
+    // The receiver has received the money, so reduce the amount owed to them.
+    if (balances.has(receiverId)) {
+        balances.get(receiverId).balance -= amount;
+    }
+}
+
+
 
     const result = Array.from(
         balances.values()
@@ -113,25 +136,6 @@ const getRoomBalances = asyncHandler(async (req, res) => {
     });
 
 });
-
-const completedSettlements = await Settlement.find({
-    roomId,
-    status: "COMPLETED"
-});
-
-for (const settlement of completedSettlements) {
-    const payerId = settlement.from.toString();
-    const receiverId = settlement.to.toString();
-    const amount = settlement.amount;
-
-    if (balances.has(payerId)) {
-        balances.get(payerId).balance += amount;
-    }
-
-    if (balances.has(receiverId)) {
-        balances.get(receiverId).balance -= amount;
-    }
-}
 
 
 module.exports = {
