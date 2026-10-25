@@ -29,6 +29,11 @@ function Dashboard() {
   const [apiInvitations, setApiInvitations] = useState([]);
   const [invitationsLoading, setInvitationsLoading] = useState(true);
 
+  const [apiExpenses, setApiExpenses] = useState([]);
+  const [roomMemberCounts, setRoomMemberCounts] = useState({});
+  const [dashboardDataLoading, setDashboardDataLoading] = useState(true);
+  const [dashboardDataError, setDashboardDataError] = useState("");
+
   useEffect(() => {
     let cancelled = false;
 
@@ -96,6 +101,76 @@ function Dashboard() {
   };
 }, []);
 
+
+useEffect(() => {
+  if (roomsLoading) return;
+
+  let cancelled = false;
+
+  async function fetchDashboardRoomData() {
+    try {
+      setDashboardDataLoading(true);
+      setDashboardDataError("");
+
+      const results = await Promise.all(
+        apiRooms.map(async (room) => {
+          const [expenseResponse, memberResponse] =
+            await Promise.all([
+              api.get(`/rooms/${room.id}/expenses`),
+              api.get(`/rooms/${room.id}/members`),
+            ]);
+
+          return {
+            roomId: room.id,
+            expenses: (
+              expenseResponse.data.data.expenses || []
+            ).map((expense) => ({
+              ...expense,
+              roomId: room.id,
+            })),
+            memberCount: (
+              memberResponse.data.data.members || []
+            ).length,
+          };
+        })
+      );
+
+      if (cancelled) return;
+
+      setApiExpenses(
+        results.flatMap((result) => result.expenses)
+      );
+
+      setRoomMemberCounts(
+        Object.fromEntries(
+          results.map((result) => [
+            result.roomId,
+            result.memberCount,
+          ])
+        )
+      );
+    } catch (error) {
+      if (!cancelled) {
+        setDashboardDataError(
+          error.response?.data?.message ||
+            "Failed to load dashboard room data."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setDashboardDataLoading(false);
+      }
+    }
+  }
+
+  fetchDashboardRoomData();
+
+  return () => {
+    cancelled = true;
+  };
+}, [apiRooms, roomsLoading]);
+
+
   const activeRooms = apiRooms.filter(
   (room) =>
     room.status === "ACTIVE" 
@@ -105,9 +180,10 @@ function Dashboard() {
     activeRooms.map((room) => room.id)
   );
 
-  const activeExpenses = expenses.filter(
-    (expense) => activeRoomIds.has(expense.roomId)
-  );
+  const activeExpenses = apiExpenses.filter(
+  (expense) =>
+    activeRoomIds.has(String(expense.roomId))
+);
 
   const totalExpenses = activeExpenses.reduce(
     (total, expense) => total + (Number(expense.amount) || 0),
@@ -283,7 +359,9 @@ function Dashboard() {
 
                   <div className="room-meta">
                     <span>
-                      {room.memberIds?.length || 0} members
+                      {dashboardDataLoading
+                          ? "Loading members..."
+                          : `${roomMemberCounts[room.id] ?? 0} members`}
                     </span>
                     <span>
                       {roomExpenses.length} expenses
@@ -337,17 +415,19 @@ function Dashboard() {
         ) : (
           <div className="expense-list">
             {recentExpenses.map((expense) => (
-              <article className="expense-row" key={expense.id}>
+              <article className="expense-row" key={expense._id}>
                 <div className="expense-icon">₹</div>
 
                 <div className="expense-description">
                   <strong>
-                    {expense.description || "Expense"}
+                    {expense.expenseName || "Expense"}
                   </strong>
                   <span className="muted">
-                    {getRoomName(expense.roomId)}
+                    {apiRooms.find(
+                      (room) => room.id === String(expense.roomId)
+                    )?.name || "Unknown room"}
                     {" · "}
-                    Paid by {getUserName(expense.payerId)}
+                    Paid by {expense.paidBy?.name || "Unknown user"}
                   </span>
                 </div>
 

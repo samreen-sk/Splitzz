@@ -74,7 +74,13 @@ const expenseSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
-        }
+        },
+
+        expenseDate: {
+                type: Date,
+                required: true,
+                default: Date.now
+            },
     },
     {
         timestamps: true
