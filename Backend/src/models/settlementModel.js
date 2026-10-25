@@ -31,7 +31,8 @@ const settlementSchema = new mongoose.Schema(
             enum: [
                 "PENDING",
                 "AWAITING_CONFIRMATION",
-                "COMPLETED"
+                "COMPLETED",
+                "REJECTED"
             ],
             default: "PENDING"
         },
@@ -44,7 +45,12 @@ const settlementSchema = new mongoose.Schema(
         confirmedAt: {
             type: Date,
             default: null
-        }
+        },
+        
+        rejectedAt: {
+        type: Date,
+        default: null
+    },
     },
     {
         timestamps: true

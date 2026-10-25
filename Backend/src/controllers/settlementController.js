@@ -86,6 +86,24 @@ const generateSettlements = asyncHandler(async (req, res) => {
 
     }
 
+    const completedSettlements = await Settlement.find({
+    roomId,
+    status: "COMPLETED"
+});
+
+for (const settlement of completedSettlements) {
+    const payerId = settlement.from.toString();
+    const receiverId = settlement.to.toString();
+
+    if (balances.has(payerId)) {
+        balances.get(payerId).balance += settlement.amount;
+    }
+
+    if (balances.has(receiverId)) {
+        balances.get(receiverId).balance -= settlement.amount;
+    }
+}
+
     const creditors = [];
     const debtors = [];
 
@@ -186,10 +204,6 @@ const generateSettlements = asyncHandler(async (req, res) => {
 
     }
 
-    await Settlement.deleteMany({
-        roomId,
-        status: "PENDING"
-    });
 
     let createdSettlements = [];
 
@@ -220,6 +234,20 @@ const generateSettlements = asyncHandler(async (req, res) => {
     });
 
 });
+
+const unresolvedSettlement = await Settlement.findOne({
+    roomId,
+    status: {
+        $in: ["PENDING", "AWAITING_CONFIRMATION"]
+    }
+});
+
+if (unresolvedSettlement) {
+    res.status(409);
+    throw new Error(
+        "Resolve existing pending settlements before generating new ones"
+    );
+}
 
 const getRoomSettlements = asyncHandler(
     async (req, res) => {
@@ -472,15 +500,8 @@ const rejectPayment = asyncHandler(
 
         }
 
-        settlement.status =
-            "PENDING";
-
-        settlement.paidAt =
-            null;
-
-        settlement.confirmedAt =
-            null;
-
+        settlement.status = "REJECTED";
+        settlement.rejectedAt = new Date();
 
         await settlement.save();
 
@@ -489,7 +510,7 @@ const rejectPayment = asyncHandler(
             success: true,
 
             message:
-                "Payment rejected. Settlement is pending again.",
+                "Payment rejected. The outstanding balance remains.",
 
             data: {
                 settlement
