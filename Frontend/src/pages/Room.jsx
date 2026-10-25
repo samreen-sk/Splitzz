@@ -51,6 +51,10 @@
     const [invitationsError, setInvitationsError] = useState("");
     const [inviting, setInviting] = useState(false);
 
+    const [roomExpenses, setRoomExpenses] = useState([]);
+    const [expensesLoading, setExpensesLoading] = useState(true);
+    const [expensesError, setExpensesError] = useState("");
+
 
     useEffect(() => {
     let cancelled = false;
@@ -169,6 +173,46 @@ useEffect(() => {
 }, [roomId]);
 
 
+useEffect(() => {
+  let cancelled = false;
+
+  async function fetchRoomExpenses() {
+    try {
+      setExpensesLoading(true);
+      setExpensesError("");
+
+      const response = await api.get(
+        `/rooms/${roomId}/expenses`
+      );
+
+      if (!cancelled) {
+        setRoomExpenses(
+          response.data.data.expenses || []
+        );
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setExpensesError(
+          error.response?.data?.message ||
+            "Failed to load room expenses."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setExpensesLoading(false);
+      }
+    }
+  }
+
+  fetchRoomExpenses();
+
+  return () => {
+    cancelled = true;
+  };
+}, [roomId]);
+
+
+
     if (loading) {
       return (
         <div className="empty-state">
@@ -222,10 +266,6 @@ const roomUsers = roomMembers.map((member) => {
   };
 });
 
-
-    const roomExpenses = expenses.filter(
-      (expense) => expense.roomId === room.id
-    );
 
     const totalExpenses = roomExpenses.reduce(
       (total, expense) => total + (Number(expense.amount) || 0),
@@ -588,25 +628,33 @@ async function handleInvite(event) {
           )}
         </div>
 
-        {roomExpenses.length === 0 ? (
-          <div className="empty-state">
-            <h3>No expenses yet</h3>
-            <p>
-              Add the first expense to start tracking shared spending.
-            </p>
-          </div>
-        ) : (
-          <div className="expense-list">
-            {roomExpenses.map((expense) => (
-              <ExpenseCard
-                key={expense.id}
-                expense={expense}
-                users={users}
-                currentUser={currentUser}
-              />
-            ))}
-          </div>
-        )}
+        
+      {expensesLoading ? (
+        <p className="muted">Loading expenses...</p>
+      ) : expensesError ? (
+        <p className="form-error" role="alert">
+          {expensesError}
+        </p>
+      ) : roomExpenses.length === 0 ? (
+        <div className="empty-state">
+          <h3>No expenses yet</h3>
+          <p>
+            Add the first expense to start tracking shared spending.
+          </p>
+        </div>
+      ) : (
+        <div className="expense-list">
+          {roomExpenses.map((expense) => (
+            <ExpenseCard
+              key={expense._id}
+              expense={expense}
+              users={roomUsers}
+              currentUser={currentUser}
+            />
+          ))}
+        </div>
+      )}
+
       </section>
 
         <section className="room-footer-actions">

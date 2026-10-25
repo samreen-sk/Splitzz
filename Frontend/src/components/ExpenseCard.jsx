@@ -8,17 +8,47 @@ function formatCurrency(amount = 0) {
   }).format(Number(amount) || 0);
 }
 
-function ExpenseCard({ expense, users, currentUser }) {
+function ExpenseCard({ expense, users = [], currentUser }) {
   const [showDetails, setShowDetails] = useState(false);
 
-  const payer = users.find(
-    (user) => user.id === expense.payerId
+  const payerId = String(
+    expense.paidBy?._id || expense.paidBy?.id || expense.paidBy || ""
   );
 
-  const splits = expense.splits || [];
+  const payer =
+    typeof expense.paidBy === "object"
+      ? expense.paidBy
+      : users.find((user) => user.id === payerId);
+
+  const splits = (expense.splits || []).map((split) => {
+    const userId = String(
+      split.userId?._id ||
+        split.userId?.id ||
+        split.userId ||
+        ""
+    );
+
+    const participant =
+      typeof split.userId === "object"
+        ? split.userId
+        : users.find((user) => user.id === userId);
+
+    return {
+      ...split,
+      userId,
+      participant,
+    };
+  });
 
   const splitTypeLabel =
-    expense.splitType === "CUSTOM" ? "Custom split" : "Equal split";
+    expense.splitType === "CUSTOM"
+      ? "Custom split"
+      : "Equal split";
+
+  const expenseName = expense.expenseName || expense.description || "Expense";
+
+  const expenseDate =
+    expense.expenseDate || expense.createdAt;
 
   return (
     <article className="modern-expense-card">
@@ -26,14 +56,16 @@ function ExpenseCard({ expense, users, currentUser }) {
         <div className="modern-expense-icon">₹</div>
 
         <div className="modern-expense-info">
-          <h3>{expense.description || "Expense"}</h3>
-          <p>Paid by <strong>{payer?.name || "Unknown member"}</strong></p>
+          <h3>{expenseName}</h3>
+          <p>
+            Paid by <strong>{payer?.name || "Unknown member"}</strong>
+          </p>
 
           <div className="modern-expense-meta">
             <span>{splitTypeLabel}</span>
             <span>
-              {expense.createdAt
-                ? new Date(expense.createdAt).toLocaleDateString("en-IN")
+              {expenseDate
+                ? new Date(expenseDate).toLocaleDateString("en-IN")
                 : ""}
             </span>
           </div>
@@ -51,7 +83,9 @@ function ExpenseCard({ expense, users, currentUser }) {
         aria-expanded={showDetails}
         onClick={() => setShowDetails((previous) => !previous)}
       >
-        <span>{showDetails ? "Hide split details" : "View split details"}</span>
+        <span>
+          {showDetails ? "Hide split details" : "View split details"}
+        </span>
         <span className={`split-chevron ${showDetails ? "rotated" : ""}`}>
           ⌄
         </span>
@@ -69,35 +103,33 @@ function ExpenseCard({ expense, users, currentUser }) {
 
           {splits.length > 0 ? (
             <div className="modern-split-list">
-              {splits.map((split) => {
-                const participant = users.find(
-                  (user) => user.id === split.userId
-                );
-
-                return (
-                  <div className="modern-split-row" key={split.userId}>
-                    <div className="split-member">
-                      <div className="split-avatar">
-                        {participant?.name?.charAt(0)?.toUpperCase() || "?"}
-                      </div>
-
-                      <div className="split-member-name">
-                        <strong>{participant?.name || "Unknown member"}</strong>
-
-                        {split.userId === currentUser?.id && <span>You</span>}
-
-                        {split.userId === expense.payerId && (
-                          <span className="payer-tag">Paid</span>
-                        )}
-                      </div>
+              {splits.map((split) => (
+                <div className="modern-split-row" key={split.userId}>
+                  <div className="split-member">
+                    <div className="split-avatar">
+                      {split.participant?.name?.charAt(0)?.toUpperCase() || "?"}
                     </div>
 
-                    <strong className="split-member-amount">
-                      {formatCurrency(split.amount)}
-                    </strong>
+                    <div className="split-member-name">
+                      <strong>
+                        {split.participant?.name || "Unknown member"}
+                      </strong>
+
+                      {split.userId === currentUser?.id && (
+                        <span>You</span>
+                      )}
+
+                      {split.userId === payerId && (
+                        <span className="payer-tag">Paid</span>
+                      )}
+                    </div>
                   </div>
-                );
-              })}
+
+                  <strong className="split-member-amount">
+                    {formatCurrency(split.amount)}
+                  </strong>
+                </div>
+              ))}
             </div>
           ) : (
             <p className="muted">

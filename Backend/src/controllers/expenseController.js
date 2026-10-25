@@ -11,11 +11,12 @@ const addExpense = asyncHandler(async (req, res) => {
     const {
         expenseName,
         amount,
-        paidBy,
+        expenseDate,
         participants,
         splitType,
         splits
     } = req.body;
+
 
     if (!expenseName || !expenseName.trim()) {
         res.status(400);
@@ -36,10 +37,20 @@ const addExpense = asyncHandler(async (req, res) => {
         );
     }
 
-    if (!paidBy) {
+    const parsedExpenseDate = expenseDate
+    ? new Date(expenseDate)
+    : new Date();
+
+    if (Number.isNaN(parsedExpenseDate.getTime())) {
         res.status(400);
-        throw new Error("paidBy is required");
+        throw new Error("A valid expense date is required");
     }
+
+    if (parsedExpenseDate > new Date()) {
+        res.status(400);
+        throw new Error("Expense date cannot be in the future");
+    }
+
 
     if (!Array.isArray(participants) ||participants.length === 0) {
         res.status(400);
@@ -83,6 +94,8 @@ const addExpense = asyncHandler(async (req, res) => {
             "You are not a member of this room"
         );
     }
+
+    const paidBy = req.user.userId; 
 
     const uniqueParticipants = [...new Set(participants.map(id => id.toString()))];
 
@@ -286,6 +299,8 @@ const addExpense = asyncHandler(async (req, res) => {
         amount:
             expenseAmount,
 
+        expenseDate: parsedExpenseDate,
+
         paidBy,
 
         participants:
@@ -356,10 +371,7 @@ const getRoomExpenses = asyncHandler(async (req, res) => {
                 "splits.userId",
                 "name email"
             )
-            .sort({
-                createdAt: -1
-            });
-
+            .sort({ expenseDate: -1, createdAt: -1 });
 
     res.status(200).json({
         success: true,

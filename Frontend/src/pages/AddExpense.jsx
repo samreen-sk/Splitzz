@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import api from "../services/api";
 
 function formatCurrency(amount = 0) {
   return new Intl.NumberFormat("en-IN", {
@@ -13,28 +14,21 @@ function formatCurrency(amount = 0) {
 function AddExpense() {
   const { roomId } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useApp();
+  const currentUserId = String(currentUser?.id || currentUser?._id || "");
 
-  const {
-    currentUser,
-    users,
-    rooms,
-    addExpense,
-  } = useApp();
-
-  const room = rooms.find((item) => item.id === roomId);
-
-  const roomUsers = room
-    ? (room.memberIds || [])
-        .map((id) => users.find((user) => user.id === id))
-        .filter(Boolean)
-    : [];
+  const [room, setRoom] = useState(null);
+  const [roomUsers, setRoomUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(
     new Date().toISOString().slice(0, 10)
   );
-  const [payerId, setPayerId] = useState(currentUser?.id || "");
+  
   const [splitType, setSplitType] = useState("EQUAL");
   const [participantIds, setParticipantIds] = useState(
     currentUser ? [currentUser.id] : []
@@ -42,18 +36,96 @@ function AddExpense() {
   const [customAmounts, setCustomAmounts] = useState({});
   const [error, setError] = useState("");
 
-  if (!room) {
-    return (
-      <div className="empty-state">
-        <h2>Room not found</h2>
-        <Link to="/dashboard" className="primary-button">
-          Back to Dashboard
-        </Link>
-      </div>
-    );
+  useEffect(() => {
+  let cancelled = false;
+
+  async function loadRoomData() {
+    try {
+      setLoading(true);
+      setLoadError("");
+
+      const [roomResponse, membersResponse] = await Promise.all([
+        api.get(`/rooms/${roomId}`),
+        api.get(`/rooms/${roomId}/members`),
+      ]);
+
+      if (cancelled) return;
+
+      const fetchedRoom = roomResponse.data.data.room;
+      const fetchedMembers = membersResponse.data.data.members || [];
+
+      setRoom({
+        ...fetchedRoom,
+        id: String(fetchedRoom._id),
+        createdBy: String(
+          fetchedRoom.createdBy?._id || fetchedRoom.createdBy
+        ),
+      });
+
+      setRoomUsers(
+        fetchedMembers
+          .filter((member) => member.userId)
+          .map((member) => ({
+            id: String(member.userId._id || member.userId.id),
+            name: member.userId.name,
+            email: member.userId.email || member.email,
+            role: member.role,
+          }))
+      );
+    } catch (error) {
+      if (!cancelled) {
+        setLoadError(
+          error.response?.data?.message ||
+            "Failed to load room details and members."
+        );
+      }
+    } finally {
+      if (!cancelled) setLoading(false);
+    }
   }
 
-  const isMember = room.memberIds?.includes(currentUser?.id);
+  loadRoomData();
+
+  return () => {
+    cancelled = true;
+  };
+}, [roomId]);
+
+useEffect(() => {
+  if (!currentUser || roomUsers.length === 0) return;
+
+  const currentUserId = String(currentUser.id || currentUser._id);
+
+  const isRoomMember = roomUsers.some(
+    (user) => user.id === currentUserId
+  );
+
+  if (isRoomMember) {
+    setParticipantIds((previous) =>
+      previous.length > 0 ? previous : [currentUserId]
+    );
+  }
+}, [currentUser, roomUsers]);
+
+  if (loading) {
+  return <div className="empty-state">Loading room members...</div>;
+}
+
+if (loadError || !room) {
+  return (
+    <div className="empty-state">
+      <h2>Unable to load room</h2>
+      <p>{loadError || "Room not found."}</p>
+      <Link to="/dashboard" className="primary-button">
+        Back to Dashboard
+      </Link>
+    </div>
+  );
+}
+
+  const isMember = roomUsers.some(
+  (user) => user.id === String(currentUser?.id || currentUser?._id)
+);
   const isActive = room.status === "ACTIVE";
 
   if (!isMember) {
@@ -106,7 +178,7 @@ function AddExpense() {
     setError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
 
@@ -134,8 +206,8 @@ function AddExpense() {
       return;
     }
 
-    if (!room.memberIds?.includes(payerId)) {
-      setError("Select a valid room member who paid.");
+    if ( !currentUserId || !roomUsers.some((user) => user.id === currentUserId)) {
+      setError("Your account must be a joined room member to add an expense.");
       return;
     }
 
@@ -203,18 +275,31 @@ function AddExpense() {
       }));
     }
 
-    addExpense({
-      roomId: room.id,
-      description: trimmedDescription,
-      amount: amountInCents / 100,
-      date,
-      payerId,
-      splitType,
-      participantIds: [...participantIds],
-      splits,
-    });
+    
+setSaving(true);
+setError("");
 
-    navigate(`/rooms/${room.id}`);
+try {
+  await api.post(`/rooms/${roomId}/expenses`, {
+    expenseName: trimmedDescription,
+    amount: amountInCents / 100,
+    expenseDate: date,
+    paidBy: currentUserId,
+    participants: [...participantIds],
+    splitType,
+    splits,
+  });
+
+  navigate(`/rooms/${roomId}`);
+} catch (error) {
+  setError(
+    error.response?.data?.message ||
+      "Failed to save the expense. Please try again."
+  );
+} finally {
+  setSaving(false);
+}
+
   }
 
   return (
@@ -277,23 +362,12 @@ function AddExpense() {
             />
           </div>
         </div>
-
+        
         <div className="form-group">
-          <label htmlFor="payer">Who paid? *</label>
-          <select
-            id="payer"
-            value={payerId}
-            onChange={(event) => setPayerId(event.target.value)}
-            required
-          >
-            <option value="">Select payer</option>
-            {roomUsers.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name}
-                {user.id === currentUser?.id ? " (You)" : ""}
-              </option>
-            ))}
-          </select>
+          <label>Paid by</label>
+          <div className="readonly-field">
+            {currentUser?.name || "Current user"} (You)
+          </div>
         </div>
 
         <fieldset className="expense-fieldset">
@@ -428,9 +502,13 @@ function AddExpense() {
             Cancel
           </Link>
 
-          <button type="submit" className="primary-button">
-            Save expense
-          </button>
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={saving}
+          >
+            {saving ? "Saving..." : "Save expense"}
+        </button>
         </div>
       </form>
     </div>
