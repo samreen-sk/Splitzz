@@ -4,6 +4,7 @@ const Room = require("../models/roomModel");
 const User = require("../models/userModel");
 const RoomMember = require("../models/roomMemberModel");
 const Settlement = require("../models/settlementModel");
+const Expense = require("../models/expenseModel");
 
 
 const createRoom = asyncHandler(async (req, res) => {
@@ -125,8 +126,8 @@ const getRoom = asyncHandler(async (req, res) => {
 });
 
 
-const endRoom = asyncHandler(async (req, res) => {
 
+const endRoom = asyncHandler(async (req, res) => {
     const { roomId } = req.params;
 
     const room = await Room.findById(roomId);
@@ -136,9 +137,7 @@ const endRoom = asyncHandler(async (req, res) => {
         throw new Error("Room not found");
     }
 
-    if (
-        room.createdBy.toString() !== req.user.userId
-    ) {
+    if (room.createdBy.toString() !== req.user.userId) {
         res.status(403);
         throw new Error("Only the room creator can end the room");
     }
@@ -148,37 +147,88 @@ const endRoom = asyncHandler(async (req, res) => {
         throw new Error("Room is already completed");
     }
 
-    const incompleteSettlement =
-        await Settlement.findOne({
-            roomId,
-            status: {
-                $ne: "COMPLETED"
-            }
+    // Get all joined room members
+    const members = await RoomMember.find({
+        roomId,
+        status: "JOINED"
+    });
+
+    // Initialize balances using the same Map structure
+    const balances = new Map();
+
+    for (const member of members) {
+        balances.set(member.userId.toString(), {
+            userId: member.userId,
+            balance: 0
         });
-
-    if (incompleteSettlement) {
-        res.status(400);
-
-        throw new Error("Complete all pending settlements before ending this room.");
     }
 
+    // Calculate balances from all room expenses
+    const expenses = await Expense.find({ roomId });
+
+    for (const expense of expenses) {
+        const payerId = expense.paidBy.toString();
+
+        if (balances.has(payerId)) {
+            const payer = balances.get(payerId);
+            payer.balance += expense.amount;
+        }
+
+        for (const split of expense.splits) {
+            const userId = split.userId.toString();
+
+            if (balances.has(userId)) {
+                const member = balances.get(userId);
+                member.balance -= split.amount;
+            }
+        }
+    }
+
+    // Adjust balances only for completed settlements
+    const completedSettlements = await Settlement.find({
+        roomId,
+        status: "COMPLETED"
+    });
+
+    for (const settlement of completedSettlements) {
+        const payerId = settlement.from.toString();
+        const receiverId = settlement.to.toString();
+        const amount = settlement.amount;
+
+        if (balances.has(payerId)) {
+            balances.get(payerId).balance += amount;
+        }
+
+        if (balances.has(receiverId)) {
+            balances.get(receiverId).balance -= amount;
+        }
+    }
+
+    // Check whether every member's balance is zero
+    const hasOutstandingBalance = Array.from(
+        balances.values()
+    ).some(member => Math.abs(member.balance) > 0.01);
+
+    if (hasOutstandingBalance) {
+        res.status(400);
+        throw new Error(
+            "All room balances must be zero before ending this room."
+        );
+    }
+
+    // End the room
     room.status = "COMPLETED";
     room.endedAt = new Date();
 
     await room.save();
 
     res.status(200).json({
-
         success: true,
-
         message: "Room ended successfully",
-
-        data: {
-            room
-        }
+        data: { room }
     });
-
 });
+
 
 const getRoomHistory = asyncHandler(async (req, res) => {
 
