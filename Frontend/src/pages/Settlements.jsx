@@ -145,46 +145,49 @@ function Settlements() {
 
       setMessage(successMessage);
       await loadData();
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "The action failed. Please try again."
-      );
-    } finally {
+    } 
+    
+  
+    catch (error) {
+        setError(
+            error.response?.data?.message ||
+            error.message ||
+            "Unable to generate settlements. Please try again."
+        );
+    }
+    
+    finally {
       setActionLoading("");
     }
   }
 
-  async function generateSettlements() {
-    if (!room || !isMember) {
-      setError("You are not a member of this room.");
-      return;
-    }
+  
+async function generateSettlements() {
+  setError("");
+  setMessage("");
 
-    if (room.status !== "ACTIVE") {
-      setError("Settlements cannot be generated for an ended room.");
-      return;
-    }
+  try {
+    setActionLoading(true);
 
-    if (hasUnresolvedSettlement) {
-      setError("Resolve pending payments before generating settlements.");
-      return;
-    }
-
-    if (suggestions.length === 0) {
-      setMessage("There are no outstanding balances to settle.");
-      return;
-    }
-
-    await runAction(
-      {
-        key: "generate",
-        request: () =>
-          api.post(`/rooms/${roomId}/settlements/generate`),
-      },
-      "Settlements generated successfully."
+    const response = await api.post(
+      `/rooms/${roomId}/settlements/generate`
     );
+
+    setMessage(
+      response.data.message || "Settlements generated successfully."
+    );
+
+    await loadData();
+  } catch (error) {
+    setError(
+      error.response?.data?.message ||
+      "Unable to generate settlements. Please try again."
+    );
+  } finally {
+    setActionLoading(false);
   }
+}
+
 
   async function markAsPaid(settlement) {
     await runAction(
@@ -272,17 +275,19 @@ function Settlements() {
         </Link>
       </div>
 
-      {message && (
-        <div className="settlement-message" role="status">
-          {message}
-        </div>
-      )}
-
+      
       {error && (
         <div className="settlement-error" role="alert">
-          {error}
+            {error}
         </div>
+    )}
+
+      {message && (
+        <p className="invite-success" role="status">
+          {message}
+        </p>
       )}
+
 
       <div className="settlement-stats">
         <article className="stat-card">

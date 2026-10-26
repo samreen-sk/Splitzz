@@ -1682,3 +1682,554 @@ a {
 .history-status-badge {
   white-space: nowrap;
 }
+
+
+/* =========================
+   TOAST NOTIFICATIONS
+========================= */
+
+.toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 9999;
+  width: min(390px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid;
+  border-radius: 14px;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16);
+  animation: toast-enter 0.25s ease-out;
+}
+
+.toast-error {
+  border-left-color: #dc2626;
+}
+
+.toast-success {
+  border-left-color: #16845b;
+}
+
+.toast-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+.toast-success .toast-icon {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.toast-content {
+  flex: 1;
+}
+
+.toast-content strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #172033;
+}
+
+.toast-content p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.toast-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .toast {
+    top: 12px;
+    right: 12px;
+  }
+}
+
+
+/* =================================
+   SPLITZY — SETTLEMENTS PAGE
+================================= */
+
+.settlements-page {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px 36px 48px;
+  box-sizing: border-box;
+}
+
+.settlements-page h1,
+.settlements-page h2,
+.settlements-page h3 {
+  letter-spacing: -0.025em;
+}
+
+.settlements-page h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(1.6rem, 2vw, 2rem);
+}
+
+.settlements-page h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+}
+
+.settlements-page p {
+  line-height: 1.6;
+}
+
+.settlements-page .page-header {
+  margin-bottom: 30px;
+}
+
+.settlements-page .settlement-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 28px 0 36px;
+}
+
+.settlements-page .stat-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #e5eaf1;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.025);
+}
+
+.settlements-page .stat-card h3 {
+  margin: 12px 0 0;
+  font-size: 1.8rem;
+}
+
+.settlements-page .settlement-section {
+  margin-top: 36px;
+}
+
+.settlements-page .section-description {
+  margin: 6px 0 20px;
+  color: #718096;
+}
+
+.settlements-page .balance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.settlements-page .balance-card,
+.settlements-page .suggestion-card,
+.settlements-page .payment-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.035);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.settlements-page .balance-card:hover,
+.settlements-page .suggestion-card:hover,
+.settlements-page .payment-card:hover {
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07);
+  transform: translateY(-2px);
+}
+
+.settlements-page .balance-card h3 {
+  margin: 10px 0 4px;
+  font-size: 1.3rem;
+}
+
+.settlements-page .suggestion-list,
+.settlements-page .payment-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.settlements-page .suggestion-card,
+.settlements-page .payment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.settlements-page .generate-settlements-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 24px;
+  border-radius: 12px;
+  font-weight: 650;
+}
+
+.settlements-page .settlement-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.settlements-page .status-pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.settlements-page .status-awaiting {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.settlements-page .status-completed {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.settlements-page .status-rejected {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+@media (max-width: 900px) {
+  .settlements-page {
+    padding: 26px 22px 36px;
+  }
+
+  .settlements-page .settlement-stats {
+    gap: 12px;
+  }
+
+  .settlements-page .stat-card,
+  .settlements-page .balance-card,
+  .settlements-page .suggestion-card,
+  .settlements-page .payment-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .settlements-page {
+    padding: 22px 16px 32px;
+  }
+
+  .settlements-page .settlement-stats,
+  .settlements-page .balance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settlements-page .settlement-stats {
+    margin: 22px 0 28px;
+  }
+
+  .settlements-page .settlement-section {
+    margin-top: 28px;
+  }
+
+  .settlements-page .suggestion-card,
+  .settlements-page .payment-card {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+
+/* ==================================
+   SPLITZY — UI POLISH
+================================== */
+
+:root {
+  --splitzy-green: #176b4d;
+  --splitzy-green-dark: #12563e;
+  --splitzy-green-light: #e6f5ec;
+  --splitzy-green-border: #b7e4c7;
+  --splitzy-purple-light: #f0edff;
+  --splitzy-purple: #5145cd;
+  --splitzy-text: #172033;
+  --splitzy-muted: #718096;
+  --splitzy-border: #e2e8f0;
+}
+
+/* Improve card appearance */
+.dashboard-section,
+.room-section,
+.balance-section {
+  margin-top: 30px;
+}
+
+.dashboard-card,
+.room-card,
+.balance-card,
+.invitation-card,
+.room-invitations,
+.member-list,
+.expense-card {
+  border-radius: 16px;
+  border: 1px solid var(--splitzy-border);
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.035);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.dashboard-card:hover,
+.room-card:hover,
+.balance-card:hover,
+.expense-card:hover {
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
+}
+
+/* Better section headings */
+main h2,
+main h3 {
+  color: var(--splitzy-text);
+  letter-spacing: -0.02em;
+}
+
+main h2 {
+  margin-bottom: 8px;
+}
+
+main h2 + p {
+  margin-top: 0;
+  color: var(--splitzy-muted);
+  line-height: 1.6;
+}
+
+/* Active navigation item */
+.sidebar a.active,
+.sidebar .active {
+  background: var(--splitzy-purple-light);
+  color: var(--splitzy-purple);
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+/* Joined status badge */
+.joined-badge,
+.status-joined,
+.invitation-status.joined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border: 1px solid var(--splitzy-green-border);
+  border-radius: 999px;
+  background: var(--splitzy-green-light);
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Pending invitation badge */
+.pending-badge,
+.status-pending {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid #f5d99a;
+  border-radius: 999px;
+  background: #fff5d9;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Invitation panel */
+.room-invitations,
+.invitation-card {
+  padding: 22px;
+  margin-top: 24px;
+}
+
+.room-invitations h2,
+.room-invitations h3,
+.invitation-card h2,
+.invitation-card h3 {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.invitation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid #edf0f5;
+}
+
+.invitation-row:last-child {
+  padding-bottom: 0;
+}
+
+.invitation-email {
+  font-weight: 650;
+  color: var(--splitzy-text);
+  overflow-wrap: anywhere;
+}
+
+.invitation-date {
+  margin-top: 5px;
+  color: var(--splitzy-muted);
+  font-size: 13px;
+}
+
+/* Member rows */
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.member-row:last-child {
+  border-bottom: none;
+}
+
+.member-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--splitzy-purple-light);
+  color: var(--splitzy-purple);
+  font-weight: 700;
+}
+
+/* Balance emphasis */
+.balance-positive {
+  color: #15803d;
+  font-weight: 750;
+}
+
+.balance-negative {
+  color: #dc2626;
+  font-weight: 750;
+}
+
+/* Buttons */
+button,
+.btn {
+  transition: background 0.2s ease, box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+button:active,
+.btn:active {
+  transform: scale(0.98);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+/* Responsive layout */
+@media (max-width: 640px) {
+  .invitation-row,
+  .member-row {
+    gap: 12px;
+  }
+
+  .room-invitations,
+  .invitation-card {
+    padding: 16px;
+  }
+}
+
+
+/* Floating toast notification */
+.toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 99999;
+
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  width: min(390px, calc(100vw - 32px));
+  padding: 18px;
+  box-sizing: border-box;
+
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  border-left: 5px solid #dc2626;
+  border-radius: 14px;
+
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.18);
+
+  animation: toast-enter 0.25s ease-out;
+}
+
+.toast-error .toast-icon {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.toast-content strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #172033;
+}
+
+.toast-content p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
