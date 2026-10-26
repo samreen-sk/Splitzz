@@ -4,6 +4,7 @@
   import api from "../services/api";
   import { Link, useNavigate, useParams } from "react-router-dom";
   import { useApp } from "../context/AppContext";
+  import Toast from "../components/common/Toast";
 
 
   function formatCurrency(amount = 0) {
@@ -468,9 +469,11 @@ async function handleInvite(event) {
         </div>
         
         {endRoomError && (
-          <p className="form-error" role="alert">
-            {endRoomError}
-          </p>
+          <Toast
+            type="error"
+            message={endRoomError}
+            onClose={() => setEndRoomError("")}
+          />
         )}
 
         {endRoomSuccess && (

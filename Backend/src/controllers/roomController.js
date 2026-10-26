@@ -159,7 +159,7 @@ const endRoom = asyncHandler(async (req, res) => {
     if (incompleteSettlement) {
         res.status(400);
 
-        throw new Error("All settlements must be completed before ending the room");
+        throw new Error("Complete all pending settlements before ending this room.");
     }
 
     room.status = "COMPLETED";
