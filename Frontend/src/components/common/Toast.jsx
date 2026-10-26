@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-
 function Toast({ type = "error", message, onClose }) {
   useEffect(() => {
     if (!message) return;
@@ -33,6 +32,7 @@ function Toast({ type = "error", message, onClose }) {
       </div>
 
       <button
+        type="button"
         className="toast-close"
         onClick={onClose}
         aria-label="Close notification"

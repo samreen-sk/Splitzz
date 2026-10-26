@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import api from "../services/api";
 import { calculateSuggestedPayments } from "../utils/balanceUtils";
+import Toast from "../components/common/Toast";
 
 function formatCurrency(amount = 0) {
   return new Intl.NumberFormat("en-IN", {
@@ -25,6 +26,11 @@ function Settlements() {
   const [actionLoading, setActionLoading] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  const [toast, setToast] = useState({
+  type: "error",
+  message: ""
+});
 
   const loadData = useCallback(async () => {
     try {
@@ -135,59 +141,70 @@ function Settlements() {
     return labels[status] || status;
   }
 
-  async function runAction(action, successMessage) {
-    try {
-      setActionLoading(action.key);
-      setError("");
-      setMessage("");
+ 
+async function runAction(action, successMessage) {
+  try {
+    setActionLoading(action.key);
+    setError("");
+    setMessage("");
+    setToast({ type: "error", message: "" });
 
-      await action.request();
+    await action.request();
 
-      setMessage(successMessage);
-      await loadData();
-    } 
-    
-  
-    catch (error) {
-        setError(
-            error.response?.data?.message ||
-            error.message ||
-            "Unable to generate settlements. Please try again."
-        );
-    }
-    
-    finally {
-      setActionLoading("");
-    }
+    setToast({
+      type: "success",
+      message: successMessage,
+    });
+
+    await loadData();
+  } catch (error) {
+    setToast({
+      type: "error",
+      message:
+        error.response?.data?.message ||
+        error.message ||
+        "The action failed. Please try again.",
+    });
+  } finally {
+    setActionLoading("");
   }
+}
+
 
   
+
 async function generateSettlements() {
   setError("");
   setMessage("");
+  setToast({ type: "error", message: "" });
 
   try {
-    setActionLoading(true);
+    setActionLoading("generate");
 
     const response = await api.post(
       `/rooms/${roomId}/settlements/generate`
     );
 
-    setMessage(
-      response.data.message || "Settlements generated successfully."
-    );
+    setToast({
+      type: "success",
+      message:
+        response.data.message ||
+        "Settlements generated successfully.",
+    });
 
     await loadData();
   } catch (error) {
-    setError(
-      error.response?.data?.message ||
-      "Unable to generate settlements. Please try again."
-    );
+    setToast({
+      type: "error",
+      message:
+        error.response?.data?.message ||
+        error.message ||
+        "Resolve pending payments before generating new settlements.",
+    });
   } finally {
-    setActionLoading(false);
+    setActionLoading("");
   }
 }
-
 
   async function markAsPaid(settlement) {
     await runAction(
@@ -258,6 +275,15 @@ async function generateSettlements() {
 
   return (
     <div className="settlements-page">
+       <Toast
+      type={toast.type}
+      message={toast.message}
+      onClose={() =>
+        setToast({ type: "error", message: "" })
+      }
+
+    />
+
       <div className="settlements-header">
         <div>
           <p className="eyebrow">ROOM SETTLEMENTS</p>
@@ -274,19 +300,6 @@ async function generateSettlements() {
           Back to room
         </Link>
       </div>
-
-      
-      {error && (
-        <div className="settlement-error" role="alert">
-            {error}
-        </div>
-    )}
-
-      {message && (
-        <p className="invite-success" role="status">
-          {message}
-        </p>
-      )}
 
 
       <div className="settlement-stats">
@@ -387,10 +400,11 @@ async function generateSettlements() {
         )}
 
         {hasUnresolvedSettlement && (
-          <p className="muted">
-            Resolve pending payments before generating new settlements.
-          </p>
-        )}
+  <p className="muted">
+    You have pending payments. Complete or reject the existing
+    payment before generating new settlements.
+  </p>
+)}
 
         {room.status !== "ACTIVE" && (
           <p className="muted">
