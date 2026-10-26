@@ -66,8 +66,8 @@ function Settlements() {
       );
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-          "Failed to load room settlements."
+        err.response?.data?.message || error.message ||
+          "Unable to generate settlements. Please try again."
       );
     } finally {
       setLoading(false);
