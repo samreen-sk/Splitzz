@@ -29,19 +29,21 @@ function RoomHistory() {
 
         const historyData = await Promise.all(
           rooms.map(async (room) => {
-            const roomId = String(room._id || room.id);
+            const roomId = String(room._id);
 
-            const [membersRes, expensesRes, settlementsRes] =
+            const [membersResponse, expensesResponse, settlementsResponse] =
               await Promise.all([
                 api.get(`/rooms/${roomId}/members`),
                 api.get(`/rooms/${roomId}/expenses`),
                 api.get(`/rooms/${roomId}/settlements`),
               ]);
 
-            const members = membersRes.data.data.members || [];
-            const expenses = expensesRes.data.data.expenses || [];
+            const members =
+              membersResponse.data.data.members || [];
+            const expenses =
+              expensesResponse.data.data.expenses || [];
             const settlements =
-              settlementsRes.data.data.settlements || [];
+              settlementsResponse.data.data.settlements || [];
 
             const totalExpenses = expenses.reduce(
               (total, expense) =>
@@ -60,16 +62,20 @@ function RoomHistory() {
           })
         );
 
-        if (!cancelled) setHistory(historyData);
+        if (!cancelled) {
+          setHistory(historyData);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
             err.response?.data?.message ||
-              "Failed to load room history."
+              "Failed to load room history. Please try again."
           );
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
@@ -84,7 +90,7 @@ function RoomHistory() {
     return (
       <div className="dashboard">
         <h1>Room History</h1>
-        <p className="muted">Loading room history...</p>
+        <p className="muted">Loading your room history...</p>
       </div>
     );
   }
@@ -95,10 +101,10 @@ function RoomHistory() {
         <h1>Room History</h1>
         <p className="form-error" role="alert">{error}</p>
         <button
-          className="secondary-button"
+          className="primary-button"
           onClick={() => window.location.reload()}
         >
-          Retry
+          Try again
         </button>
       </div>
     );
@@ -111,11 +117,12 @@ function RoomHistory() {
           <p className="eyebrow">YOUR ARCHIVE</p>
           <h1>Room History</h1>
           <p className="muted">
-            Review completed rooms and their expenses.
+            Review your completed rooms and their expenses.
           </p>
         </div>
         <span className="count-badge">
-          {history.length} completed rooms
+          {history.length} completed{" "}
+          {history.length === 1 ? "room" : "rooms"}
         </span>
       </section>
 
@@ -143,12 +150,15 @@ function RoomHistory() {
               </div>
 
               <h3>{room.name}</h3>
+
               <p className="muted">
                 {room.description || "No description"}
               </p>
 
               <div className="room-meta">
-                <span>{room.members.length} members</span>
+                <span>
+                  {room.members.length} members
+                </span>
                 <span>
                   Ended{" "}
                   {room.endedAt
@@ -159,7 +169,9 @@ function RoomHistory() {
 
               <div className="room-card-total">
                 <span>Total expenses</span>
-                <strong>{formatCurrency(room.totalExpenses)}</strong>
+                <strong>
+                  {formatCurrency(room.totalExpenses)}
+                </strong>
               </div>
 
               <div className="room-meta">
@@ -174,7 +186,7 @@ function RoomHistory() {
                   to={`/rooms/${room.id}`}
                   className="primary-button"
                 >
-                  View history
+                  View room details
                 </Link>
               </div>
             </article>
