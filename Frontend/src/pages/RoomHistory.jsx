@@ -29,7 +29,7 @@ function RoomHistory() {
 
         const historyData = await Promise.all(
           rooms.map(async (room) => {
-            const roomId = String(room._id);
+            const roomId = String(room._id || room.id);
 
             const [membersResponse, expensesResponse, settlementsResponse] =
               await Promise.all([
