@@ -1,37 +1,107 @@
+
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useApp } from "../context/AppContext" ;
+import api from "../services/api";
 
 function formatCurrency(amount = 0) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(Number(amount) || 0);
 }
 
 function RoomHistory() {
-  const { currentUser, rooms, users, expenses } = useApp();
-  
-  // Only show ended rooms that this user belongs to.
-  const endedRooms = rooms.filter(
-    (room) =>
-      room.status === "ENDED" &&
-      room.memberIds?.includes(currentUser?.id)
-  );
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  function getRoomMembers(room) {
-    return room.memberIds
-      .map((memberId) => users.find((user) => user.id === memberId))
-      .filter(Boolean);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchHistory() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await api.get("/rooms/history");
+        const rooms = response.data.data.rooms || [];
+
+        const historyData = await Promise.all(
+          rooms.map(async (room) => {
+            const roomId = String(room._id || room.id);
+
+            const [membersRes, expensesRes, settlementsRes] =
+              await Promise.all([
+                api.get(`/rooms/${roomId}/members`),
+                api.get(`/rooms/${roomId}/expenses`),
+                api.get(`/rooms/${roomId}/settlements`),
+              ]);
+
+            const members = membersRes.data.data.members || [];
+            const expenses = expensesRes.data.data.expenses || [];
+            const settlements =
+              settlementsRes.data.data.settlements || [];
+
+            const totalExpenses = expenses.reduce(
+              (total, expense) =>
+                total + (Number(expense.amount) || 0),
+              0
+            );
+
+            return {
+              ...room,
+              id: roomId,
+              members,
+              expenses,
+              settlements,
+              totalExpenses,
+            };
+          })
+        );
+
+        if (!cancelled) setHistory(historyData);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.message ||
+              "Failed to load room history."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    fetchHistory();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="dashboard">
+        <h1>Room History</h1>
+        <p className="muted">Loading room history...</p>
+      </div>
+    );
   }
 
-  function getRoomExpenseTotal(roomId) {
-    return expenses
-      .filter((expense) => expense.roomId === roomId)
-      .reduce(
-        (total, expense) => total + (Number(expense.amount) || 0),
-        0
-      );
+  if (error) {
+    return (
+      <div className="dashboard">
+        <h1>Room History</h1>
+        <p className="form-error" role="alert">{error}</p>
+        <button
+          className="secondary-button"
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -41,20 +111,19 @@ function RoomHistory() {
           <p className="eyebrow">YOUR ARCHIVE</p>
           <h1>Room History</h1>
           <p className="muted">
-            Look back at your completed trips, dinners, and shared expenses.
+            Review completed rooms and their expenses.
           </p>
         </div>
-
         <span className="count-badge">
-          {endedRooms.length} ended {endedRooms.length === 1 ? "room" : "rooms"}
+          {history.length} completed rooms
         </span>
       </section>
 
-      {endedRooms.length === 0 ? (
+      {history.length === 0 ? (
         <div className="empty-state">
           <h3>No room history yet</h3>
           <p>
-            Rooms will appear here after their owner ends them.
+            Completed rooms will appear here after they are ended.
           </p>
           <Link to="/dashboard" className="primary-button">
             Back to dashboard
@@ -62,50 +131,54 @@ function RoomHistory() {
         </div>
       ) : (
         <div className="room-grid">
-          {endedRooms.map((room) => {
-            const members = getRoomMembers(room);
-            const total = getRoomExpenseTotal(room.id);
-
-            return (
-              <article className="room-card" key={room.id}>
-                <div className="room-card-top">
-                  <div className="room-icon">
-                    {room.name?.charAt(0)?.toUpperCase() || "R"}
-                  </div>
-                  <span className="history-status-badge">Ended</span>
+          {history.map((room) => (
+            <article className="room-card" key={room.id}>
+              <div className="room-card-top">
+                <div className="room-icon">
+                  {room.name?.charAt(0)?.toUpperCase() || "R"}
                 </div>
+                <span className="history-status-badge">
+                  Completed
+                </span>
+              </div>
 
-                <h3>{room.name}</h3>
-                <p className="muted">
-                  {room.description || "No description"}
-                </p>
+              <h3>{room.name}</h3>
+              <p className="muted">
+                {room.description || "No description"}
+              </p>
 
-                <div className="room-meta">
-                  <span>{members.length} members</span>
-                  <span>
-                    Ended{" "}
-                    {room.endedAt
-                      ? new Date(room.endedAt).toLocaleDateString("en-IN")
-                      : "previously"}
-                  </span>
-                </div>
+              <div className="room-meta">
+                <span>{room.members.length} members</span>
+                <span>
+                  Ended{" "}
+                  {room.endedAt
+                    ? new Date(room.endedAt).toLocaleDateString("en-IN")
+                    : "—"}
+                </span>
+              </div>
 
-                <div className="room-card-total">
-                  <span>Total expenses</span>
-                  <strong>{formatCurrency(total)}</strong>
-                </div>
+              <div className="room-card-total">
+                <span>Total expenses</span>
+                <strong>{formatCurrency(room.totalExpenses)}</strong>
+              </div>
 
-                <div className="room-card-actions">
-                  <Link
-                    to={`/rooms/${room.id}`}
-                    className="primary-button"
-                  >
-                    View history
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
+              <div className="room-meta">
+                <span>Expenses: {room.expenses.length}</span>
+                <span>
+                  Settlements: {room.settlements.length}
+                </span>
+              </div>
+
+              <div className="room-card-actions">
+                <Link
+                  to={`/rooms/${room.id}`}
+                  className="primary-button"
+                >
+                  View history
+                </Link>
+              </div>
+            </article>
+          ))}
         </div>
       )}
     </div>

@@ -153,80 +153,6 @@ export function AppProvider({ children }) {
   };
 }, []);
 
-  function createRoom(roomData) {
-    const room = {
-      id: crypto.randomUUID(),
-      ...roomData,
-      createdBy: state.currentUser.id,
-      memberIds: [state.currentUser.id],
-      status: "ACTIVE",
-      createdAt: new Date().toISOString(),
-    };
-
-    dispatch({ type: "CREATE_ROOM", payload: room });
-    return room;
-  }
-
-  function endRoom(roomId) {
-    dispatch({ type: "END_ROOM", payload: roomId });
-  }
-
-  function addInvitation(invitationData) {
-    const invitation = {
-      id: crypto.randomUUID(),
-      status: "PENDING",
-      createdAt: new Date().toISOString(),
-      ...invitationData,
-    };
-
-    dispatch({ type: "ADD_INVITATION", payload: invitation });
-    return invitation;
-  }
-
-  function updateInvitation(invitationId, updates) {
-    dispatch({
-      type: "UPDATE_INVITATION",
-      payload: { id: invitationId, updates },
-    });
-  }
-
-  function addMember(roomId, userId) {
-    dispatch({
-      type: "ADD_MEMBER",
-      payload: { roomId, userId },
-    });
-  }
-
-  function addExpense(expenseData) {
-    const expense = {
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      ...expenseData,
-    };
-
-    dispatch({ type: "ADD_EXPENSE", payload: expense });
-    return expense;
-  }
-
-  function addSettlement(settlementData) {
-    const settlement = {
-      id: crypto.randomUUID(),
-      status: "PENDING",
-      createdAt: new Date().toISOString(),
-      ...settlementData,
-    };
-
-    dispatch({ type: "ADD_SETTLEMENT", payload: settlement });
-    return settlement;
-  }
-
-  function updateSettlement(settlementId, updates) {
-    dispatch({
-      type: "UPDATE_SETTLEMENT",
-      payload: { id: settlementId, updates },
-    });
-  }
-
   function setCurrentUser(user) {
     dispatch({ type: "SET_CURRENT_USER", payload: user });
   }
@@ -313,14 +239,7 @@ function logoutUser() {
     invitations: state.invitations,
     expenses: state.expenses,
     settlements: state.settlements,
-    createRoom,
-    endRoom,
-    addInvitation,
-    updateInvitation,
-    addMember,
-    addExpense,
-    addSettlement,
-    updateSettlement,
+
     setCurrentUser,
     loginUser,
     registerUser,

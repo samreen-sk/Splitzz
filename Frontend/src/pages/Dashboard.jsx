@@ -14,12 +14,7 @@ function formatCurrency(amount = 0) {
 
 function Dashboard() {
   const {
-    currentUser,
-    users,
-    rooms,
-    expenses,
-    invitations,
-    settlements,
+    currentUser
   } = useApp();
 
   const [apiRooms, setApiRooms] = useState([]);
@@ -289,17 +284,6 @@ const moneyYouOwe = activeSettlements
         new Date(a.createdAt || 0)
     )
     .slice(0, 5);
-
-  function getRoomName(roomId) {
-    return rooms.find((room) => room.id === roomId)?.name
-      || "Unknown room";
-  }
-
-  function getUserName(userId) {
-    return users.find((user) => user.id === userId)?.name
-      || "Unknown user";
-  }
-
   
 
   return (
@@ -383,9 +367,6 @@ const moneyYouOwe = activeSettlements
             <h3>No active rooms yet</h3>
             <p>
               Create a room to start sharing expenses with friends.
-            </p>
-            <p className="muted">
-              Room creation will be implemented in Phase 5.
             </p>
           </div>
         ) : (

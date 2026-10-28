@@ -21,13 +21,6 @@
 
     const {
       currentUser,
-      users,
-      rooms,
-      expenses,
-      settlements,
-      endRoom,
-      addInvitation,
-      invitations,
     } = useApp();
 
     const [room, setRoom] = useState(null);
@@ -59,6 +52,10 @@
     const [roomBalances, setRoomBalances] = useState([]);
     const [balancesLoading, setBalancesLoading] = useState(true);
     const [balancesError, setBalancesError] = useState("");
+
+    const [roomSettlements, setRoomSettlements] = useState([]);
+    const [settlementsLoading, setSettlementsLoading] = useState(true);
+    const [settlementsError, setSettlementsError] = useState("");
 
 
     useEffect(() => {
@@ -251,6 +248,44 @@ useEffect(() => {
   };
 }, [roomId]);
 
+useEffect(() => {
+  let cancelled = false;
+
+  async function fetchSettlements() {
+    try {
+      setSettlementsLoading(true);
+      setSettlementsError("");
+
+      const response = await api.get(
+        `/rooms/${roomId}/settlements`
+      );
+
+      if (!cancelled) {
+        setRoomSettlements(
+          response.data.data.settlements || []
+        );
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setSettlementsError(
+          error.response?.data?.message ||
+            "Failed to load settlements."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setSettlementsLoading(false);
+      }
+    }
+  }
+
+  fetchSettlements();
+
+  return () => {
+    cancelled = true;
+  };
+}, [roomId]);
+
 
     if (loading) {
       return (
@@ -309,10 +344,6 @@ const roomUsers = roomMembers.map((member) => {
     const totalExpenses = roomExpenses.reduce(
       (total, expense) => total + (Number(expense.amount) || 0),
       0
-    );
-
-    const roomSettlements = settlements.filter(
-      (settlement) => settlement.roomId === room.id
     );
 
     const unsettledCount = roomSettlements.filter(
@@ -499,10 +530,17 @@ async function handleInvite(event) {
             <h2>{roomExpenses.length}</h2>
           </article>
 
-          <article className="stat-card">
+        <article className="stat-card">
             <p>Pending settlements</p>
-            <h2>{unsettledCount}</h2>
-          </article>
+            <h2>
+                {settlementsLoading
+                    ? "Loading..."
+                    : settlementsError
+                        ? "Unavailable"
+                        : unsettledCount}
+            </h2>
+        </article>
+
         </section>
 
         <section className="dashboard-section">
