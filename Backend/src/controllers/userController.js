@@ -1,19 +1,67 @@
+const crypto = require("crypto");
+
 const asyncHandler = require("../utils/asyncHandler");
 
 const User = require("../models/userModel");
+const EmailVerification = require("../models/emailVerificationModel");
 
-const {generateToken,verifyToken} = require("../utils/jwtUtils");
+const { generateToken } = require("../utils/jwtUtils");
+const { hashPassword, comparePassword } = require("../utils/passwordUtils");
 
-const {hashPassword,comparePassword} = require("../utils/passwordUtils");
 const RoomMember = require("../models/roomMemberModel");
 
+const { sendOTPEmail, sendPasswordResetEmail } = require("../utils/emailUtils");
+
+const { OAuth2Client } = require("google-auth-library");
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 
+// Helper: password validation
+function isValidPassword(password) {
+  return typeof password === "string" && password.length >= 8;
+}
+
+
+// Helper: generate OTP
+function generateOTP() {
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+
+// Helper: hash token or OTP
+function hashValue(value) {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+
+// Helper: send successful authentication response
+function sendAuthResponse(res, user, statusCode, message) {
+  const token = generateToken(user._id.toString());
+
+  return res.status(statusCode).json({
+    success: true,
+    message,
+    data: {
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+      token,
+    },
+  });
+}
+
+
+// 1. REGISTER — SEND OTP
 const registerUser = asyncHandler(async (req, res) => {
   const name =
-    typeof req.body.name === "string"
-      ? req.body.name.trim()
-      : "";
+    typeof req.body.name === "string" ? req.body.name.trim() : "";
 
   const email =
     typeof req.body.email === "string"
@@ -24,27 +72,149 @@ const registerUser = asyncHandler(async (req, res) => {
 
   if (!name || !email || !password) {
     res.status(400);
-    throw new Error("All fields are mandatory");
+    throw new Error("Name, email and password are required");
+  }
+
+  if (!isValidEmail(email)) {
+    res.status(400);
+    throw new Error("Please enter a valid email address");
+  }
+
+  if (!isValidPassword(password)) {
+    res.status(400);
+    throw new Error("Password must contain at least 8 characters");
   }
 
   const existingUser = await User.findOne({ email });
 
   if (existingUser) {
-    res.status(400);
+    res.status(409);
     throw new Error("This email is already registered");
   }
 
+  let pendingUser = await EmailVerification.findOne({ email });
+
+  // Prevent frequent OTP resends
+  if (
+    pendingUser &&
+    Date.now() - pendingUser.updatedAt.getTime() < 60000
+  ) {
+    res.status(429);
+    throw new Error("Please wait 60 seconds before requesting another OTP");
+  }
+
+  const otp = generateOTP();
+  const otpHash = hashValue(otp);
   const hashedPassword = await hashPassword(password);
 
+  if (pendingUser) {
+    pendingUser.name = name;
+    pendingUser.password = hashedPassword;
+    pendingUser.otpHash = otpHash;
+    pendingUser.attempts = 0;
+    pendingUser.expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    await pendingUser.save();
+  } else {
+    await EmailVerification.create({
+      name,
+      email,
+      password: hashedPassword,
+      otpHash,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    });
+  }
+
+  try {
+    await sendOTPEmail(email, otp);
+  } catch (error) {
+    await EmailVerification.deleteOne({ email });
+
+    console.error("OTP email error:", error);
+
+    res.status(500);
+    throw new Error("Unable to send verification email. Please try again.");
+  }
+
+  res.status(200).json({
+    success: true,
+    message: "OTP sent successfully. Please verify your email.",
+    data: {
+      email,
+      expiresIn: 300,
+    },
+  });
+});
+
+
+// 2. VERIFY OTP — CREATE USER
+const verifyRegistrationOTP = asyncHandler(async (req, res) => {
+  const email =
+    typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+
+  const otp = String(req.body.otp || "").trim();
+
+  if (!email || !/^\d{6}$/.test(otp)) {
+    res.status(400);
+    throw new Error("Valid email and 6-digit OTP are required");
+  }
+
+  const pendingUser = await EmailVerification.findOne({ email });
+
+  if (!pendingUser) {
+    res.status(400);
+    throw new Error("OTP expired or registration request not found");
+  }
+
+  if (pendingUser.expiresAt.getTime() <= Date.now()) {
+    await EmailVerification.deleteOne({ _id: pendingUser._id });
+
+    res.status(400);
+    throw new Error("OTP has expired. Please register again.");
+  }
+
+  if (pendingUser.attempts >= 5) {
+    await EmailVerification.deleteOne({ _id: pendingUser._id });
+
+    res.status(429);
+    throw new Error("Too many incorrect attempts. Please register again.");
+  }
+
+  const submittedHash = hashValue(otp);
+
+  if (submittedHash !== pendingUser.otpHash) {
+    pendingUser.attempts += 1;
+    await pendingUser.save();
+
+    res.status(400);
+    throw new Error("Invalid OTP");
+  }
+
+  const existingUser = await User.findOne({ email });
+
+  if (existingUser) {
+    await EmailVerification.deleteOne({ _id: pendingUser._id });
+
+    res.status(409);
+    throw new Error("This email is already registered");
+  }
+
   const user = await User.create({
-    name,
-    email,
-    password: hashedPassword,
+    name: pendingUser.name,
+    email: pendingUser.email,
+    password: pendingUser.password,
+    emailVerified: true,
+    authProvider: "LOCAL",
   });
 
+  await EmailVerification.deleteOne({ _id: pendingUser._id });
+
+  // Attach room invitations received before registration
   await RoomMember.updateMany(
     {
-      email,
+      email: user.email,
       userId: null,
       status: "PENDING",
     },
@@ -53,83 +223,284 @@ const registerUser = asyncHandler(async (req, res) => {
     }
   );
 
-  const token = generateToken(user._id.toString());
+  sendAuthResponse(res, user, 201, "Email verified and registration successful");
+});
 
-  res.status(201).json({
+
+// 3. RESEND REGISTRATION OTP
+const resendRegistrationOTP = asyncHandler(async (req, res) => {
+  const email =
+    typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+
+  if (!isValidEmail(email)) {
+    res.status(400);
+    throw new Error("Please provide a valid email address");
+  }
+
+  const pendingUser = await EmailVerification.findOne({ email });
+
+  if (!pendingUser) {
+    res.status(404);
+    throw new Error("Registration request not found. Please register again.");
+  }
+
+  if (Date.now() - pendingUser.updatedAt.getTime() < 60000) {
+    res.status(429);
+    throw new Error("Please wait 60 seconds before requesting another OTP");
+  }
+
+  const otp = generateOTP();
+
+  pendingUser.otpHash = hashValue(otp);
+  pendingUser.attempts = 0;
+  pendingUser.expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+  await pendingUser.save();
+
+  try {
+    await sendOTPEmail(email, otp);
+  } catch (error) {
+    console.error("OTP resend error:", error);
+
+    res.status(500);
+    throw new Error("Unable to resend OTP. Please try again.");
+  }
+
+  res.status(200).json({
     success: true,
-    message: "User registered successfully",
-    data: {
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-      },
-      token,
-    },
+    message: "A new OTP has been sent",
   });
 });
 
 
-
+// 4. LOGIN
 const loginUser = asyncHandler(async (req, res) => {
+  const email =
+    typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
 
-    const { email, password } = req.body;
+  const { password } = req.body;
 
-    if (!email || !password) {
-        res.status(400);
-        throw new Error("Email and password are required");
+  if (!email || !password) {
+    res.status(400);
+    throw new Error("Email and password are required");
+  }
+
+  const user = await User.findOne({ email }).select("+password");
+
+  if (!user || !user.password) {
+    res.status(401);
+    throw new Error("Invalid email or password");
+  }
+
+  const isPasswordCorrect = await comparePassword(password, user.password);
+
+  if (!isPasswordCorrect) {
+    res.status(401);
+    throw new Error("Invalid email or password");
+  }
+
+  if (user.emailVerified === false) {
+    res.status(403);
+    throw new Error("Please verify your email before logging in");
+  }
+
+  sendAuthResponse(res, user, 200, "Login successful");
+});
+
+
+// 5. FORGOT PASSWORD — SEND RESET LINK
+const forgotPassword = asyncHandler(async (req, res) => {
+  const email =
+    typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+
+  if (!isValidEmail(email)) {
+    res.status(400);
+    throw new Error("Please provide a valid email address");
+  }
+
+  // Always return the same response to prevent account enumeration
+  const genericResponse = {
+    success: true,
+    message: "If an account exists with this email, a reset link will be sent.",
+  };
+
+  const user = await User.findOne({ email });
+
+  if (!user || !user.password) {
+    return res.status(200).json(genericResponse);
+  }
+
+  const resetToken = crypto.randomBytes(32).toString("hex");
+
+  user.passwordResetTokenHash = hashValue(resetToken);
+  user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+  await user.save();
+
+  const resetLink =
+    `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+
+  try {
+    await sendPasswordResetEmail(email, resetLink);
+  } catch (error) {
+    user.passwordResetTokenHash = null;
+    user.passwordResetExpires = null;
+    await user.save();
+
+    console.error("Password reset email error:", error);
+
+    res.status(500);
+    throw new Error("Unable to send reset email. Please try again.");
+  }
+
+  return res.status(200).json(genericResponse);
+});
+
+
+// 6. RESET PASSWORD
+const resetPassword = asyncHandler(async (req, res) => {
+  const { token } = req.params;
+  const { password } = req.body;
+
+  if (!token || !isValidPassword(password)) {
+    res.status(400);
+    throw new Error("A valid reset token and password of at least 8 characters are required");
+  }
+
+  const tokenHash = hashValue(token);
+
+  const user = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpires: { $gt: new Date() },
+  }).select("+passwordResetTokenHash +passwordResetExpires");
+
+  if (!user) {
+    res.status(400);
+    throw new Error("Password reset link is invalid or has expired");
+  }
+
+  user.password = await hashPassword(password);
+  user.passwordResetTokenHash = null;
+  user.passwordResetExpires = null;
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Password reset successful. Please log in.",
+  });
+});
+
+
+// 7. GOOGLE LOGIN
+const googleLogin = asyncHandler(async (req, res) => {
+  const { credential } = req.body;
+
+  if (!credential) {
+    res.status(400);
+    throw new Error("Google credential is required");
+  }
+
+  let ticket;
+
+  try {
+    ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+  } catch (error) {
+    res.status(401);
+    throw new Error("Invalid Google authentication");
+  }
+
+  const payload = ticket.getPayload();
+
+  if (!payload || !payload.email || payload.email_verified !== true) {
+    res.status(403);
+    throw new Error("Google email is not verified");
+  }
+
+  const googleId = payload.sub;
+  const email = payload.email.toLowerCase();
+  const name = payload.name || email.split("@")[0];
+
+  let user = await User.findOne({
+    $or: [{ googleId }, { email }],
+  });
+
+  if (user) {
+    // Link Google login to an existing verified email account
+    if (user.email !== email || user.emailVerified === false) {
+      res.status(403);
+      throw new Error("This email address is not verified");
     }
 
-    const user = await User.findOne({ email });
-
-    if (!user) {
-        res.status(401);
-        throw new Error("Invalid email or password");
+    if (user.googleId && user.googleId !== googleId) {
+      res.status(409);
+      throw new Error("This email is linked to another Google account");
     }
 
-    const isPasswordCorrect = await comparePassword(
-        password,
-        user.password
+    user.googleId = googleId;
+    user.authProvider = user.password ? "BOTH" : "GOOGLE";
+
+    await user.save();
+  } else {
+    user = await User.create({
+      name,
+      email,
+      googleId,
+      emailVerified: true,
+      authProvider: "GOOGLE",
+      password: null,
+    });
+
+    await RoomMember.updateMany(
+      {
+        email,
+        userId: null,
+        status: "PENDING",
+      },
+      {
+        $set: { userId: user._id },
+      }
     );
+  }
 
-    if (!isPasswordCorrect) {
-        res.status(401);
-        throw new Error("Invalid email or password");
-    }
-
-    const token = generateToken(user._id.toString());
-
-    res.status(200).json({
-        success: true,
-        message: "Login successful",
-        data: {
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email
-            },
-            token
-        }
-    });
+  sendAuthResponse(res, user, 200, "Google login successful");
 });
 
 
+// 8. GET CURRENT USER
 const getCurrentUser = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.userId).select(
+    "-password -passwordResetTokenHash -passwordResetExpires"
+  );
 
-    const user = await User.findById(req.user.userId)
-        .select("-password");
+  if (!user) {
+    res.status(404);
+    throw new Error("User not found");
+  }
 
-    if (!user) {
-        res.status(404);
-        throw new Error("User not found");
-    }
-
-    res.status(200).json({
-        success: true,
-        data: {
-            user
-        }
-    });
+  res.status(200).json({
+    success: true,
+    data: { user },
+  });
 });
 
-module.exports = {loginUser, registerUser,getCurrentUser};
+
+module.exports = {
+  registerUser,
+  verifyRegistrationOTP,
+  resendRegistrationOTP,
+  loginUser,
+  forgotPassword,
+  resetPassword,
+  googleLogin,
+  getCurrentUser,
+};
