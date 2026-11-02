@@ -1,10 +1,14 @@
 
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
+
 import { useApp } from "../context/AppContext";
+import api from "../services/api";
 
 function Login() {
-  const { loginUser } = useApp();
+  const { loginUser, setCurrentUser } = useApp();
+
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -14,12 +18,14 @@ function Login() {
   });
 
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     setForm({
       ...form,
       [event.target.name]: event.target.value,
     });
+
     setError("");
   }
 
@@ -31,7 +37,11 @@ function Login() {
       return;
     }
 
+    setLoading(true);
+
     const result = await loginUser(form.email, form.password);
+
+    setLoading(false);
 
     if (!result.success) {
       setError(result.message);
@@ -39,7 +49,35 @@ function Login() {
     }
 
     const destination = location.state?.from?.pathname || "/dashboard";
+
     navigate(destination, { replace: true });
+  }
+
+  async function handleGoogleSuccess(credentialResponse) {
+    try {
+      setError("");
+
+      const response = await api.post("/users/google", {
+        credential: credentialResponse.credential,
+      });
+
+      const { user, token } = response.data.data;
+
+      localStorage.setItem("splitzy_token", token);
+
+      setCurrentUser({
+        id: String(user.id || user._id),
+        name: user.name,
+        email: user.email,
+      });
+
+      navigate("/dashboard", { replace: true });
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+        "Google login failed. Please try again."
+      );
+    }
   }
 
   return (
@@ -49,6 +87,7 @@ function Login() {
         <p>Login to continue to Splitzy.</p>
 
         <label htmlFor="email">Email</label>
+
         <input
           id="email"
           name="email"
@@ -61,6 +100,7 @@ function Login() {
         />
 
         <label htmlFor="password">Password</label>
+
         <input
           id="password"
           name="password"
@@ -72,11 +112,31 @@ function Login() {
           required
         />
 
-        {error && <p className="form-error" role="alert">{error}</p>}
+        <div style={{ textAlign: "right" }}>
+          <Link to="/forgot-password">Forgot password?</Link>
+        </div>
 
-        <button type="submit" className="auth-button">
-          Login
+        {error && (
+          <p className="form-error" role="alert">{error}</p>
+        )}
+
+        <button
+          type="submit"
+          className="auth-button"
+          disabled={loading}
+        >
+          {loading ? "Logging in..." : "Login"}
         </button>
+
+        <div style={{ textAlign: "center", margin: "16px 0" }}>
+          <p>OR</p>
+
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError("Google login was unsuccessful.")}
+            useOneTap={false}
+          />
+        </div>
 
         <p className="auth-footer">
           Don't have an account? <Link to="/register">Register</Link>
