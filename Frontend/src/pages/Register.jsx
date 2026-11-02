@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -15,6 +14,7 @@ function Register() {
   });
 
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     setForm({
@@ -42,18 +42,26 @@ function Register() {
       return;
     }
 
-    const result = await registerUser({
-      name: form.name,
-      email: form.email,
-      password: form.password,
-    });
+    try {
+      setLoading(true);
 
-    if (!result.success) {
-      setError(result.message);
-      return;
+      const result = await registerUser({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+      });
+
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      navigate("/verify-otp", {
+        state: { email: result.email },
+      });
+    } finally {
+      setLoading(false);
     }
-
-    navigate("/dashboard", { replace: true });
   }
 
   return (
@@ -110,10 +118,16 @@ function Register() {
           required
         />
 
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">{error}</p>
+        )}
 
-        <button type="submit" className="auth-button">
-          Create account
+        <button
+          type="submit"
+          className="auth-button"
+          disabled={loading}
+        >
+          {loading ? "Sending OTP..." : "Create account"}
         </button>
 
         <p className="auth-footer">
