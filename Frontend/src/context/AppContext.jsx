@@ -199,26 +199,16 @@ async function registerUser({ name, email, password }) {
       password,
     });
 
-    const { user, token } = response.data.data;
-
-    localStorage.setItem("splitzy_token", token);
-
-    dispatch({
-      type: "SET_CURRENT_USER",
-      payload: {
-        id: String(user.id || user._id),
-        name: user.name,
-        email: user.email,
-      },
-    });
-
-    return { success: true };
+    return {
+      success: true,
+      email: response.data.data.email,
+      message: response.data.message,
+    };
   } catch (error) {
     return {
       success: false,
       message:
         error.response?.data?.message ||
-        error.response?.data?.error ||
         "Registration failed. Please try again.",
     };
   }
