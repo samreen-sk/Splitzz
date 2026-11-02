@@ -13,6 +13,9 @@ import Settlements from "./pages/Settlements";
 import Invitations from "./pages/Invitations";
 import CreateRoom from "./pages/CreateRoom";
 import RoomHistory from "./pages/RoomHistory";
+import VerifyOTP from ".pages/VerifyOTP";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 function NotFound() {
   return (
@@ -29,6 +32,9 @@ function App() {
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/verify-otp" element={<VerifyOTP />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
