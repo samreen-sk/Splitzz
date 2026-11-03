@@ -51,6 +51,7 @@ function sendAuthResponse(res, user, statusCode, message) {
         id: user._id,
         name: user.name,
         email: user.email,
+        authProvider: user.authProvider,
       },
       token,
     },
@@ -353,7 +354,12 @@ const forgotPassword = asyncHandler(async (req, res) => {
     user.passwordResetExpires = null;
     await user.save();
 
-    console.error("Password reset email error:", error);
+    console.error("PASSWORD RESET EMAIL FAILED:", {
+    message: error.message,
+    code: error.code,
+    command: error.command,
+    response: error.response,
+  });
 
     res.status(500);
     throw new Error("Unable to send reset email. Please try again.");

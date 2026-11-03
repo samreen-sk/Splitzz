@@ -58,8 +58,9 @@ function Login() {
       setError("");
 
       const response = await api.post("/users/google", {
-        credential: credentialResponse.credential,
-      });
+      credential: credentialResponse.credential,
+      mode: "login",
+    });
 
       const { user, token } = response.data.data;
 
@@ -69,6 +70,7 @@ function Login() {
         id: String(user.id || user._id),
         name: user.name,
         email: user.email,
+        authProvider: user.authProvider,
       });
 
       navigate("/dashboard", { replace: true });

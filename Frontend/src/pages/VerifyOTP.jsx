@@ -45,6 +45,7 @@ function verifyOTP() {
         id: String(user.id || user._id),
         name: user.name,
         email: user.email,
+        authProvider: user.authProvider,
       });
 
       navigate("/dashboard", { replace: true });

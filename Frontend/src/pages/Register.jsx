@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
+
 import { useApp } from "../context/AppContext";
+import api from "../services/api";
 
 function Register() {
-  const { registerUser } = useApp();
+  const { registerUser, setCurrentUser } = useApp();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -63,6 +66,35 @@ function Register() {
       setLoading(false);
     }
   }
+
+  async function handleGoogleSuccess(credentialResponse) {
+  try {
+    setError("");
+
+    const response = await api.post("/users/google", {
+      credential: credentialResponse.credential,
+      mode: "register",
+    });
+
+    const { user, token } = response.data.data;
+
+    localStorage.setItem("splitzy_token", token);
+
+    setCurrentUser({
+      id: String(user.id || user._id),
+      name: user.name,
+      email: user.email,
+      authProvider: user.authProvider,
+    });
+
+    navigate("/dashboard", { replace: true });
+  } catch (error) {
+    setError(
+      error.response?.data?.message ||
+      "Google registration failed. Please try again."
+    );
+  }
+}
 
   return (
     <div className="auth-page">
@@ -129,6 +161,16 @@ function Register() {
         >
           {loading ? "Sending OTP..." : "Create account"}
         </button>
+
+        <div style={{ textAlign: "center", margin: "16px 0" }}>
+        <p>OR</p>
+
+        <GoogleLogin
+          onSuccess={handleGoogleSuccess}
+          onError={() => setError("Google registration was unsuccessful.")}
+          useOneTap={false}
+        />
+      </div>
 
         <p className="auth-footer">
           Already registered? <Link to="/login">Login</Link>

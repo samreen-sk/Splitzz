@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import { ProtectedRoute, PublicRoute } from "./components/ProtectedRoute";
 
 import Login from "./pages/Login";
+import AccountSettings from "./pages/AccountSettings";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Room from "./pages/Room";
@@ -30,30 +31,24 @@ function App() {
   return (
     <Routes>
       <Route element={<PublicRoute />}>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/verify-otp" element={<VerifyOTP />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password/:token" element={<ResetPassword />} />
-      </Route>
-
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/verify-otp" element={<VerifyOTP />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+    </Route>
+    <Route
+      path="/reset-password/:token"
+      element={<ResetPassword />}
+    />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
-          <Route
-            path="/"
-            element={<Navigate to="/dashboard" replace />}
-          />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/account-settings" element={<AccountSettings />} />
           <Route path="/rooms/new" element={<CreateRoom />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/rooms/:roomId" element={<Room />} />
-          <Route
-            path="/rooms/:roomId/expense"
-            element={<AddExpense />}
-          />
-          <Route
-            path="/rooms/:roomId/settlements"
-            element={<Settlements />}
-          />
+          <Route path="/rooms/:roomId/expense" element={<AddExpense />} />
+          <Route path="/rooms/:roomId/settlements" element={<Settlements />} />
           <Route path="/invitations" element={<Invitations />} />
           <Route path="/history" element={<RoomHistory />} />
         </Route>
