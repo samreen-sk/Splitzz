@@ -18,6 +18,7 @@ function Navbar() {
       <p className="nav-heading">MENU</p>
 
       <nav className="nav-links">
+      
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
@@ -44,6 +45,15 @@ function Navbar() {
         >
           Room History
         </NavLink>
+        <NavLink
+          to="/account-settings"
+          className={({ isActive }) =>
+            isActive ? "nav-link active" : "nav-link"
+          }
+        >
+          <span>Account Settings</span>
+        </NavLink>
+
       </nav>
 
       <div className="sidebar-bottom">

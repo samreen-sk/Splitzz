@@ -1,4 +1,4 @@
-    import {
+import {
   createContext,
   useContext,
   useEffect,
@@ -136,6 +136,7 @@ export function AppProvider({ children }) {
           id: String(user.id || user._id),
           name: user.name,
           email: user.email,
+          authProvider: user.authProvider,
         },
       });
     } catch (error) {
@@ -176,6 +177,7 @@ async function loginUser(email, password) {
         id: String(user.id || user._id),
         name: user.name,
         email: user.email,
+        authProvider: user.authProvider,
       },
     });
 
