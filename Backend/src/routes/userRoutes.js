@@ -8,6 +8,8 @@ const {
   forgotPassword,
   resetPassword,
   googleLogin,
+  setPassword,
+  changePassword,
   getCurrentUser,
 } = require("../controllers/userController");
 
@@ -32,8 +34,13 @@ router.post("/reset-password/:token", resetPassword);
 // Google OAuth
 router.post("/google", googleLogin);
 
+
 // Authenticated routes
 router.get("/me", userMiddleware, getCurrentUser);
 router.get("/invitations", userMiddleware, getMyInvitations);
+
+// Password management
+router.patch("/set-password", userMiddleware, setPassword);
+router.patch("/change-password", userMiddleware, changePassword);
 
 module.exports = router;

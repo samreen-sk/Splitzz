@@ -330,7 +330,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
     message: "If an account exists with this email, a reset link will be sent.",
   };
 
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email }).select("+password");
 
   if (!user || !user.password) {
     return res.status(200).json(genericResponse);
@@ -397,14 +397,18 @@ const resetPassword = asyncHandler(async (req, res) => {
   });
 });
 
-
-// 7. GOOGLE LOGIN
+// GOOGLE LOGIN / REGISTRATION
 const googleLogin = asyncHandler(async (req, res) => {
-  const { credential } = req.body;
+  const { credential, mode } = req.body;
 
   if (!credential) {
     res.status(400);
     throw new Error("Google credential is required");
+  }
+
+  if (!["login", "register"].includes(mode)) {
+    res.status(400);
+    throw new Error("Invalid Google authentication mode");
   }
 
   let ticket;
@@ -432,34 +436,52 @@ const googleLogin = asyncHandler(async (req, res) => {
 
   let user = await User.findOne({
     $or: [{ googleId }, { email }],
-  });
+  }).select("+password");
 
-  if (user) {
-    // Link Google login to an existing verified email account
-    if (user.email !== email || user.emailVerified === false) {
+  // GOOGLE LOGIN: Existing account only
+  if (mode === "login") {
+    if (!user) {
+      res.status(404);
+      throw new Error("No Splitzy account found. Please create an account first.");
+    }
+
+    if (user.emailVerified === false) {
       res.status(403);
-      throw new Error("This email address is not verified");
+      throw new Error("Please verify your email first.");
     }
 
     if (user.googleId && user.googleId !== googleId) {
       res.status(409);
-      throw new Error("This email is linked to another Google account");
+      throw new Error("This email is linked to another Google account.");
     }
 
-    user.googleId = googleId;
-    user.authProvider = user.password ? "BOTH" : "GOOGLE";
+    // Link Google to an existing verified email/password account
+    if (!user.googleId) {
+      user.googleId = googleId;
+      user.authProvider = user.password ? "BOTH" : "GOOGLE";
+      await user.save();
+    }
 
-    await user.save();
-  } else {
+    return sendAuthResponse(res, user, 200, "Google login successful");
+  }
+
+  // GOOGLE REGISTRATION: New account only
+  if (mode === "register") {
+    if (user) {
+      res.status(409);
+      throw new Error("An account already exists. Please login instead.");
+    }
+
     user = await User.create({
       name,
       email,
       googleId,
+      password: null,
       emailVerified: true,
       authProvider: "GOOGLE",
-      password: null,
     });
 
+    // Attach invitations received before registration
     await RoomMember.updateMany(
       {
         email,
@@ -470,11 +492,101 @@ const googleLogin = asyncHandler(async (req, res) => {
         $set: { userId: user._id },
       }
     );
-  }
 
-  sendAuthResponse(res, user, 200, "Google login successful");
+    return sendAuthResponse(res, user, 201, "Google registration successful");
+  }
 });
 
+
+// SET PASSWORD FOR GOOGLE-ONLY ACCOUNT
+const setPassword = asyncHandler(async (req, res) => {
+  const { password, confirmPassword } = req.body;
+
+  if (!password || password.length < 8) {
+    res.status(400);
+    throw new Error("Password must contain at least 8 characters");
+  }
+
+  if (password !== confirmPassword) {
+    res.status(400);
+    throw new Error("Passwords do not match");
+  }
+
+  const user = await User.findById(req.user.userId).select("+password");
+
+  if (!user) {
+    res.status(404);
+    throw new Error("User not found");
+  }
+
+  if (user.password) {
+    res.status(409);
+    throw new Error("You already have a Splitzy password. Use Change Password instead.");
+  }
+
+  user.password = await hashPassword(password);
+  user.authProvider = "BOTH";
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Splitzy password created successfully. You can now login with Google or email and password.",
+  });
+});
+
+
+// CHANGE EXISTING SPLITZY PASSWORD
+const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword, confirmPassword } = req.body;
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    res.status(400);
+    throw new Error("All password fields are required");
+  }
+
+  if (newPassword.length < 8) {
+    res.status(400);
+    throw new Error("New password must contain at least 8 characters");
+  }
+
+  if (newPassword !== confirmPassword) {
+    res.status(400);
+    throw new Error("New passwords do not match");
+  }
+
+  const user = await User.findById(req.user.userId).select("+password");
+
+  if (!user) {
+    res.status(404);
+    throw new Error("User not found");
+  }
+
+  if (!user.password) {
+    res.status(400);
+    throw new Error("You do not have a Splitzy password. Use Set Password instead.");
+  }
+
+  const isCorrect = await comparePassword(
+    currentPassword,
+    user.password
+  );
+
+  if (!isCorrect) {
+    res.status(401);
+    throw new Error("Current password is incorrect");
+  }
+
+  user.password = await hashPassword(newPassword);
+  user.authProvider = user.googleId ? "BOTH" : "LOCAL";
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Password changed successfully",
+  });
+});
 
 // 8. GET CURRENT USER
 const getCurrentUser = asyncHandler(async (req, res) => {
@@ -502,5 +614,7 @@ module.exports = {
   forgotPassword,
   resetPassword,
   googleLogin,
+  setPassword,
+  changePassword,
   getCurrentUser,
 };

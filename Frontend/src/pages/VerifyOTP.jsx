@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useApp } from "../context/AppContext";
 
-function VerifyOTP() {
+function verifyOTP() {
   const location = useLocation();
   const navigate = useNavigate();
   const { setCurrentUser } = useApp();
@@ -125,4 +125,4 @@ function VerifyOTP() {
   );
 }
 
-export default VerifyOTP;
+export default verifyOTP;
