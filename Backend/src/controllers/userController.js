@@ -448,7 +448,7 @@ const googleLogin = asyncHandler(async (req, res) => {
   if (mode === "login") {
     if (!user) {
       res.status(404);
-      throw new Error("No Splitzy account found. Please create an account first.");
+      throw new Error("No Splitz account found. Please create an account first.");
     }
 
     if (user.emailVerified === false) {
@@ -527,7 +527,7 @@ const setPassword = asyncHandler(async (req, res) => {
 
   if (user.password) {
     res.status(409);
-    throw new Error("You already have a Splitzy password. Use Change Password instead.");
+    throw new Error("You already have a Splitz password. Use Change Password instead.");
   }
 
   user.password = await hashPassword(password);
@@ -537,7 +537,7 @@ const setPassword = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: "Splitzy password created successfully. You can now login with Google or email and password.",
+    message: "Splitz password created successfully. You can now login with Google or email and password.",
   });
 });
 
@@ -570,7 +570,7 @@ const changePassword = asyncHandler(async (req, res) => {
 
   if (!user.password) {
     res.status(400);
-    throw new Error("You do not have a Splitzy password. Use Set Password instead.");
+    throw new Error("You do not have a Splitz password. Use Set Password instead.");
   }
 
   const isCorrect = await comparePassword(
