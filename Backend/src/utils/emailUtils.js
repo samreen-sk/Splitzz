@@ -37,7 +37,44 @@ async function sendPasswordResetEmail(email, resetLink) {
   });
 }
 
+async function sendRoomInvitationEmail({
+  email,
+  inviterName,
+  roomName,
+  inviteLink,
+}) {
+  await transporter.sendMail({
+    from: `"Splitzy" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: `${inviterName} invited you to join ${roomName} on Splitzy`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px;">
+        <h2>You've been invited to Splitzy!</h2>
+
+        <p>Hello,</p>
+
+        <p>
+          <strong>${inviterName}</strong> has invited you to join
+          <strong>${roomName}</strong>.
+        </p>
+
+        <p>Join the room to start sharing expenses and tracking balances.</p>
+
+        <a href="${inviteLink}"
+           style="display:inline-block;padding:12px 20px;background:#246b50;color:white;text-decoration:none;border-radius:6px;">
+          View Invitation
+        </a>
+
+        <p>If you don't have a Splitzy account, register using this invited email address first.</p>
+
+        <p>Thanks,<br/>Team Splitzy</p>
+      </div>
+    `,
+  });
+}
+
 module.exports = {
   sendOTPEmail,
   sendPasswordResetEmail,
+  sendRoomInvitationEmail,
 };
