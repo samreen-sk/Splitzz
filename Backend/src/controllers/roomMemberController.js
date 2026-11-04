@@ -1,4 +1,5 @@
 const asyncHandler = require("../utils/asyncHandler");
+const { sendRoomInvitationEmail } = require("../utils/emailUtils");
 
 const User = require("../models/userModel");
 const RoomMember = require("../models/roomMemberModel");
@@ -7,81 +8,105 @@ const Room = require("../models/roomModel");
 const crypto = require("crypto");
 
 const inviteMember = asyncHandler(async (req, res) => {
+  const { roomId } = req.params;
 
-    const { roomId } = req.params;
-    const { email } = req.body;
+  const email =
+    typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
 
-    if (!email || !email.trim()) {
-        res.status(400);
-        throw new Error("Email is required");
-    }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400);
+    throw new Error("Please provide a valid email address");
+  }
 
-    const normalizedEmail = email.toLowerCase().trim();
+  const room = await Room.findById(roomId);
 
-    const room = await Room.findById(roomId);
+  if (!room) {
+    res.status(404);
+    throw new Error("Room not found");
+  }
 
-    if (!room) {
-        res.status(404);
-        throw new Error("Room not found");
-    }
+  if (String(room.createdBy) !== String(req.user.userId)) {
+    res.status(403);
+    throw new Error("Only the room creator can invite members");
+  }
 
-    if (room.createdBy.toString() !==req.user.userId) {
-        res.status(403);
-        throw new Error("Only the room creator can invite members");
-    }
+  if (room.status !== "ACTIVE") {
+    res.status(400);
+    throw new Error("Cannot invite members to a completed room");
+  }
 
-    if (room.status === "COMPLETED") {
-        res.status(400);
-        throw new Error("Cannot invite members to a completed room");
-    }
+  const existingMember = await RoomMember.findOne({
+    roomId,
+    email,
+  });
 
-    const existingMember = await RoomMember.findOne({
-        roomId,
-        email: normalizedEmail
+  if (existingMember) {
+    res.status(409);
+    throw new Error("This email is already invited or is already a member");
+  }
+
+  const inviter = await User.findById(req.user.userId);
+
+  if (!inviter) {
+    res.status(404);
+    throw new Error("Inviter account not found");
+  }
+
+  const invitedUser = await User.findOne({ email });
+
+  const invitationToken = crypto.randomBytes(32).toString("hex");
+
+  const member = await RoomMember.create({
+    roomId,
+    userId: invitedUser ? invitedUser._id : null,
+    email,
+    role: "MEMBER",
+    status: "PENDING",
+    invitationToken,
+  });
+
+  const frontendUrl = process.env.FRONTEND_URL;
+
+  if (!frontendUrl) {
+    await RoomMember.deleteOne({ _id: member._id });
+
+    res.status(500);
+    throw new Error("FRONTEND_URL is not configured");
+  }
+
+  const inviteLink = `${frontendUrl.replace(/\/$/, "")}/invitations`;
+
+  try {
+    await sendRoomInvitationEmail({
+      email,
+      inviterName: inviter.name,
+      roomName: room.name,
+      inviteLink,
     });
+  } catch (error) {
+    console.error("Room invitation email error:", error);
 
+    // Remove the invitation if the email could not be sent.
+    await RoomMember.deleteOne({ _id: member._id });
 
-    if (existingMember) {
-        res.status(409);
-        throw new Error("This email is already invited or is already a member");
-    }
+    res.status(500);
+    throw new Error("Invitation email could not be sent. Please try again.");
+  }
 
-    const user = await User.findOne({
-        email: normalizedEmail
-    });
-
-    const invitationToken = crypto.randomBytes(32).toString("hex");
-
-    const member = await RoomMember.create({
-
-        roomId,
-
-        userId: user ? user._id : null,
-
-        email: normalizedEmail,
-
-        role: "MEMBER",
-
-        status: "PENDING",
-
-        invitationToken
-    });
-
-    res.status(201).json({
-        success: true,
-
-        message: user? "Invitation created for existing Splitzy user" : "Invitation created. User needs to create a Splitzy account.",
-
-        data: {
-            invitation: {
-                id: member._id,
-                email: member.email,
-                status: member.status
-            }
-        }
-    });
+  res.status(201).json({
+    success: true,
+    message: `Invitation email sent successfully to ${email}`,
+    data: {
+      invitation: {
+        id: member._id,
+        email: member.email,
+        status: member.status,
+      },
+    },
+  });
 });
-
 
 const acceptInvitation = asyncHandler(async (req, res) => {
 

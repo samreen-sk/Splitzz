@@ -61,7 +61,7 @@ function AccountSettings() {
 
       setMessage(
         isGoogleOnly
-          ? "Splitzy password created successfully!"
+          ? "Splitz password created successfully!"
           : "Password changed successfully!"
       );
 
@@ -95,8 +95,8 @@ function AccountSettings() {
 
         <p>
           {isGoogleOnly
-            ? "Create a Splitzy password to also login using your email."
-            : "Update your Splitzy password."}
+            ? "Create a Splitz password to also login using your email."
+            : "Update your Splitz password."}
         </p>
 
         {!isGoogleOnly && (

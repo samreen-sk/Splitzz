@@ -86,7 +86,7 @@ function Login() {
     <div className="auth-page">
       <form className="auth-card" onSubmit={handleSubmit}>
         <h1>Welcome back</h1>
-        <p>Login to continue to Splitzy.</p>
+        <p>Login to continue to Splitz.</p>
 
         <label htmlFor="email">Email</label>
 

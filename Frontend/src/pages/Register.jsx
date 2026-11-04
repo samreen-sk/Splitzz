@@ -100,7 +100,7 @@ function Register() {
     <div className="auth-page">
       <form className="auth-card" onSubmit={handleSubmit}>
         <h1>Create account</h1>
-        <p>Start sharing expenses with Splitzy.</p>
+        <p>Start sharing expenses with Splitz.</p>
 
         <label htmlFor="name">Full name</label>
         <input

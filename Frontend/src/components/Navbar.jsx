@@ -13,7 +13,7 @@ function Navbar() {
 
   return (
     <aside className="sidebar">
-      <h2 className="brand">Splitzy</h2>
+      <h2 className="brand">Splitz</h2>
 
       <p className="nav-heading">MENU</p>
 
