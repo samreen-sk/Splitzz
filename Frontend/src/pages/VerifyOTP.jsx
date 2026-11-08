@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useApp } from "../context/AppContext";
@@ -14,6 +14,18 @@ function verifyOTP() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendTimer, setResendTimer] = useState(60);
+
+  useEffect(() => {
+  if (resendTimer <= 0) return;
+
+  const timer = setTimeout(() => {
+    setResendTimer((prev) => prev - 1);
+  }, 1000);
+
+  return () => clearTimeout(timer);
+}, [resendTimer]);
+
 
   async function handleVerify(event) {
     event.preventDefault();
@@ -59,21 +71,30 @@ function verifyOTP() {
   }
 
   async function handleResend() {
-    try {
-      setError("");
-      setMessage("");
+  if (resendTimer > 0) return;
 
-      const response = await api.post("/users/resend-otp", {
-        email,
-      });
+  try {
+    setError("");
+    setMessage("");
 
-      setMessage(response.data.message);
-    } catch (error) {
-      setError(
-        error.response?.data?.message || "Unable to resend OTP."
-      );
+    const response = await api.post("/users/resend-otp", {
+      email,
+    });
+
+    setMessage(response.data.message);
+    setResendTimer(30);
+  } catch (error) {
+    const retryAfter = error.response?.data?.retryAfter;
+
+    if (retryAfter) {
+      setResendTimer(retryAfter);
     }
+
+    setError(
+      error.response?.data?.message || "Unable to resend OTP."
+    );
   }
+}
 
   return (
     <div className="auth-page">
@@ -114,8 +135,11 @@ function verifyOTP() {
           type="button"
           className="secondary-button"
           onClick={handleResend}
+          disabled={resendTimer > 0}
         >
-          Resend OTP
+          {resendTimer > 0
+            ? `Resend OTP in ${resendTimer}s`
+            : "Resend OTP"}
         </button>
 
         <p className="auth-footer">

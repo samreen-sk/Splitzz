@@ -49,6 +49,11 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    passwordResetRequestedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: true,

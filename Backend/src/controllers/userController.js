@@ -325,16 +325,38 @@ const forgotPassword = asyncHandler(async (req, res) => {
     throw new Error("Please provide a valid email address");
   }
 
-  // Always return the same response to prevent account enumeration
+  // Same response for existing and non-existing accounts.
   const genericResponse = {
     success: true,
     message: "If an account exists with this email, a reset link will be sent.",
+    retryAfter: 30,
   };
 
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email }).select(
+    "+passwordResetTokenHash +passwordResetExpires +passwordResetRequestedAt"
+  );
 
-  if (!user || !user.password) {
+  // Do not reveal whether an email is registered.
+  if (!user) {
     return res.status(200).json(genericResponse);
+  }
+
+  // 30-second cooldown
+  if (
+    user.passwordResetRequestedAt &&
+    Date.now() - user.passwordResetRequestedAt.getTime() < 30000
+  ) {
+    const remainingSeconds = Math.ceil(
+      (30000 -
+        (Date.now() - user.passwordResetRequestedAt.getTime())) /
+        1000
+    );
+
+    return res.status(429).json({
+      success: false,
+      message: `Please wait ${remainingSeconds} seconds before requesting another reset link.`,
+      retryAfter: remainingSeconds,
+    });
   }
 
   const resetToken = crypto.randomBytes(32).toString("hex");
@@ -342,24 +364,27 @@ const forgotPassword = asyncHandler(async (req, res) => {
   user.passwordResetTokenHash = hashValue(resetToken);
   user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
 
-  await user.save();
-
   const resetLink =
     `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
 
   try {
     await sendPasswordResetEmail(email, resetLink);
+
+    // Start cooldown only after email sending succeeds.
+    user.passwordResetRequestedAt = new Date();
+
+    await user.save();
   } catch (error) {
     user.passwordResetTokenHash = null;
     user.passwordResetExpires = null;
+
     await user.save();
 
     console.error("PASSWORD RESET EMAIL FAILED:", {
-    message: error.message,
-    code: error.code,
-    command: error.command,
-    response: error.response,
-  });
+      message: error.message,
+      code: error.code,
+      response: error.response,
+    });
 
     res.status(500);
     throw new Error("Unable to send reset email. Please try again.");
@@ -391,11 +416,18 @@ const resetPassword = asyncHandler(async (req, res) => {
     throw new Error("Password reset link is invalid or has expired");
   }
 
-  user.password = await hashPassword(password);
-  user.passwordResetTokenHash = null;
-  user.passwordResetExpires = null;
+user.password = await hashPassword(password);
 
-  await user.save();
+// Google-only account becomes a BOTH account.
+if (user.authProvider === "GOOGLE") {
+  user.authProvider = "BOTH";
+}
+
+user.passwordResetTokenHash = null;
+user.passwordResetExpires = null;
+user.passwordResetRequestedAt = null;
+
+await user.save();
 
   res.status(200).json({
     success: true,

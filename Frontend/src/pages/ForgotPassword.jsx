@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
 
@@ -7,6 +7,18 @@ function ForgotPassword() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+
+  useEffect(() => {
+  if (resendTimer <= 0) return;
+
+  const timer = setTimeout(() => {
+    setResendTimer((prev) => prev - 1);
+  }, 1000);
+
+  return () => clearTimeout(timer);
+}, [resendTimer]);
+
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -15,6 +27,7 @@ function ForgotPassword() {
       setLoading(true);
       setError("");
       setMessage("");
+      setResendTimer(60);
 
       const response = await api.post("/users/forgot-password", {
         email,
@@ -26,7 +39,14 @@ function ForgotPassword() {
         error.response?.data?.message ||
         "Unable to process your request."
       );
-    } finally {
+    const retryAfter = error.response?.data?.retryAfter;
+
+    if (retryAfter) {
+      setResendTimer(retryAfter);
+    }
+    } 
+        
+    finally {
       setLoading(false);
     }
   }
@@ -53,9 +73,13 @@ function ForgotPassword() {
         <button
           type="submit"
           className="auth-button"
-          disabled={loading}
+          disabled={loading || resendTimer > 0}
         >
-          {loading ? "Sending..." : "Send reset link"}
+          {loading
+            ? "Sending..."
+            : resendTimer > 0
+              ? `Request another link in ${resendTimer}s`
+              : "Send reset link"}
         </button>
 
         <p className="auth-footer">
