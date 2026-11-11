@@ -6,6 +6,7 @@ const roomRoutes = require("./routes/roomRoutes");
 const roomMemberRoutes = require("./routes/roomMemberRoutes");
 const balanceRoutes = require("./routes/balanceRoutes");
 const settlementRoutes = require("./routes/settlementRoutes");
+const emailOAuthRoutes = require("./routes/emailOAuthRoutes");
 
 const errorMiddleware = require("./middleware/errorMiddleware");
 const expenseRoutes = require("./routes/expenseRoutes");
@@ -22,6 +23,8 @@ app.get("/", (req, res) => {
     });
 });
 
+
+app.use("/api/v1/email", emailOAuthRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/rooms",roomMemberRoutes);
 app.use("/api/v1/rooms", roomRoutes);
