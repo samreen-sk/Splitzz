@@ -1,18 +1,9 @@
-const nodemailer = require("nodemailer");
+const { google } = require("googleapis");
 
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,
-  secure: false,
+const oauth2Client = new google.auth.OAuth2(
+    process.env.GMAIL_API_CLIENT_ID,
+    process.env.GMAIL_API_CLIENT_SECRET,
+    process.env.GMAIL_API_REDIRECT_URI
+);
 
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-
-  connectionTimeout: 30000,
-  greetingTimeout: 30000,
-  socketTimeout: 60000,
-});
-
-module.exports = transporter;
+module.exports = oauth2Client;
