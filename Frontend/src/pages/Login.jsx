@@ -133,12 +133,18 @@ function Login() {
         <div style={{ textAlign: "center", margin: "16px 0" }}>
           <p>OR</p>
 
-          <GoogleLogin
-            onSuccess={handleGoogleSuccess}
-            onError={() => setError("Google login was unsuccessful.")}
-            useOneTap={false}
-          />
-        </div>
+          <div style={{
+              display: "flex",
+              justifyContent: "center",
+              width: "100%"
+          }}>
+              <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={() => setError("Google login was unsuccessful.")}
+                  useOneTap={false}
+              />
+          </div>
+      </div>
 
         <p className="auth-footer">
           Don't have an account? <Link to="/register">Register</Link>
