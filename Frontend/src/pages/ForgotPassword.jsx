@@ -27,7 +27,7 @@ function ForgotPassword() {
       setLoading(true);
       setError("");
       setMessage("");
-      setResendTimer(60);
+      setResendTimer(300);
 
       const response = await api.post("/users/forgot-password", {
         email,

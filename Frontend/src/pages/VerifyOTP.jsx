@@ -14,7 +14,7 @@ function verifyOTP() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resendTimer, setResendTimer] = useState(60);
+  const [resendTimer, setResendTimer] = useState(300);
 
   useEffect(() => {
   if (resendTimer <= 0) return;
@@ -82,7 +82,7 @@ function verifyOTP() {
     });
 
     setMessage(response.data.message);
-    setResendTimer(30);
+    setResendTimer(300);
   } catch (error) {
     const retryAfter = error.response?.data?.retryAfter;
 

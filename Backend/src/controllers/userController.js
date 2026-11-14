@@ -98,10 +98,10 @@ const registerUser = asyncHandler(async (req, res) => {
   // Prevent frequent OTP resends
   if (
     pendingUser &&
-    Date.now() - pendingUser.updatedAt.getTime() < 60000
+    Date.now() - pendingUser.updatedAt.getTime() < 5 * 60 * 1000
   ) {
     res.status(429);
-    throw new Error("Please wait 60 seconds before requesting another OTP");
+    throw new Error("Please wait 5 minutes before requesting another OTP");
   }
 
   const otp = generateOTP();
@@ -114,6 +114,7 @@ const registerUser = asyncHandler(async (req, res) => {
     pendingUser.otpHash = otpHash;
     pendingUser.attempts = 0;
     pendingUser.expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    pendingUser.cleanupAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     await pendingUser.save();
   } else {
@@ -123,14 +124,13 @@ const registerUser = asyncHandler(async (req, res) => {
       password: hashedPassword,
       otpHash,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      cleanupAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
   }
 
   try {
     await sendOTPEmail(email, otp);
   } catch (error) {
-    await EmailVerification.deleteOne({ email });
-
     console.error("OTP email error:", error);
 
     res.status(500);
@@ -170,8 +170,6 @@ const verifyRegistrationOTP = asyncHandler(async (req, res) => {
   }
 
   if (pendingUser.expiresAt.getTime() <= Date.now()) {
-    await EmailVerification.deleteOne({ _id: pendingUser._id });
-
     res.status(400);
     throw new Error("OTP has expired. Please register again.");
   }
@@ -362,7 +360,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
   const resetToken = crypto.randomBytes(32).toString("hex");
 
   user.passwordResetTokenHash = hashValue(resetToken);
-  user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+  user.passwordResetExpires = new Date(Date.now() + 5 * 60 * 1000);
 
   const resetLink =
     `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;

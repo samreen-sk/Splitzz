@@ -80,7 +80,7 @@ async function sendPasswordResetEmail(email, resetLink) {
                    style="display:inline-block;padding:12px 20px;background:#2563eb;color:white;text-decoration:none;border-radius:6px">
                     Reset Password
                 </a>
-                <p>This link expires in 15 minutes and can only be used once.</p>
+                <p>This link expires in 5 minutes and can only be used once.</p>
                 <p>If you did not request this, ignore this email.</p>
             </div>
         `
