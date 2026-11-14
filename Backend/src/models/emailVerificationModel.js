@@ -36,6 +36,11 @@ const emailVerificationSchema = new mongoose.Schema(
       required: true,
       expires: 0,
     },
+    cleanupAt: {
+      type: Date,
+      required: true,
+      expires: 0,
+    },
   },
   { timestamps: true }
 );
